@@ -1,0 +1,21 @@
+import {newState,addSource,addCard,dueCards,reviewCard,metrics,validState} from './core.mjs';
+const key='lknzmzd.learnflow.v1', $=id=>document.getElementById(id);
+let state=newState(), blocked=false, revealed=null;
+function status(message){$('status').textContent=message}
+try{const saved=localStorage.getItem(key);if(saved!==null){const parsed=JSON.parse(saved);if(!validState(parsed))throw Error('Invalid stored data');state=parsed}}catch{blocked=true;status('Stored data could not be read. Changes are disabled to avoid overwriting it.')}
+function save(next){if(blocked)throw Error('Storage unavailable; changes disabled.');localStorage.setItem(key,JSON.stringify(next));state=next}
+function el(tag,text,cls){const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(cls)node.className=cls;return node}
+function action(label,fn){const b=el('button',label);b.type='button';b.disabled=blocked;b.addEventListener('click',fn);return b}
+function perform(fn){try{fn();status('Saved locally.');render()}catch(e){status(e.message||'Unable to save.');}}
+$('source-form').addEventListener('submit',e=>{e.preventDefault();perform(()=>{const f=new FormData(e.target);save(addSource(state,{id:crypto.randomUUID(),title:f.get('title'),text:f.get('text')}));e.target.reset()})});
+$('card-form').addEventListener('submit',e=>{e.preventDefault();perform(()=>{const f=new FormData(e.target);save(addCard(state,{id:crypto.randomUUID(),sourceId:f.get('sourceId'),question:f.get('question'),answer:f.get('answer'),now:Date.now()}));e.target.reset()})});
+function render(){const now=Date.now(),m=metrics(state,now),due=dueCards(state,now);$('metrics').replaceChildren(...Object.entries(m).map(([label,value])=>{const box=el('div',undefined,'metric');box.append(el('strong',String(value)),el('span',label[0].toUpperCase()+label.slice(1)));return box}));
+const select=$('card-form').elements.sourceId,previous=select.value;select.replaceChildren(...state.sources.map(s=>{const o=el('option',s.title);o.value=s.id;return o}));if(state.sources.some(s=>s.id===previous))select.value=previous;
+$('source-form').querySelector('button').disabled=blocked;$('card-form').querySelector('button').disabled=blocked||!state.sources.length;
+$('library').replaceChildren(...state.sources.map(s=>{const d=el('details',undefined,'item');d.append(el('summary',s.title),el('p',s.text));return d}));if(!state.sources.length)$('library').append(el('p','No sources yet.'));
+$('collection').replaceChildren(...state.cards.map(c=>{const d=el('details',undefined,'item');d.append(el('summary',c.question),el('p',c.answer),el('small','Next review: '+new Date(c.due).toLocaleString()));return d}));if(!state.cards.length)$('collection').append(el('p','No cards yet.'));
+$('queue').textContent=due.length+' card(s) due now';const root=$('review');root.replaceChildren();if(!due.length){revealed=null;root.append(el('p',state.cards.length?'You are caught up. Return when your cards are due.':'Create a card to start reviewing.'));return}
+const c=due[0],s=state.sources.find(x=>x.id===c.sourceId);root.append(el('small',s.title),el('h3',c.question));if(revealed!==c.id){root.append(action('Reveal answer',()=>{revealed=c.id;renderReview()}));return}root.append(el('p',c.answer,'item'),el('p','Rate how well you recalled the answer.'));const notes=el('details',undefined,'item');notes.append(el('summary','View source notes'),el('p',s.text));root.append(notes);
+for(const [rating,label] of [['again','Again · 10 min'],['hard','Hard'],['good','Good'],['easy','Easy']])root.append(action(label,()=>perform(()=>{save(reviewCard(state,c.id,rating,Date.now()));revealed=null})))}
+function renderReview(){render();$('review').querySelector('button')?.focus()}
+render();window.addEventListener('focus',()=>{try{const raw=localStorage.getItem(key);const latest=raw===null?newState():JSON.parse(raw);if(!validState(latest))throw Error('Invalid data');if(JSON.stringify(latest)!==JSON.stringify(state)){state=latest;revealed=null;render()}}catch{blocked=true;status('Stored data changed or became unavailable. Reload before continuing.');render()}});window.addEventListener('storage',e=>{if(e.key===key||e.key===null){blocked=true;status('Workspace changed in another tab. Reload before continuing.');render()}});
