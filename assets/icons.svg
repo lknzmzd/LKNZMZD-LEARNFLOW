@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <symbol id="right" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+  <symbol id="left" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></symbol>
+  <symbol id="open" viewBox="0 0 24 24"><path d="M5 19 18 6M6 6h12v12"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></symbol>
+  <symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14m0-14L5 19"/></symbol>
+  <symbol id="flip" viewBox="0 0 24 24"><path d="M2 9a10 10 0 0 1 17-4l2 3M2 3v6h6m14 6a10 10 0 0 1-17 4l-2-3m19 5v-6h-6"/></symbol>
+  <symbol id="lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 15v2"/></symbol>
+  <symbol id="book" viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1Zm0 0v14"/></symbol>
+  <symbol id="search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></symbol>
+  <symbol id="download" viewBox="0 0 24 24"><path d="M12 2v13m-5-5 5 5 5-5M4 16v5h16v-5"/></symbol>
+  <symbol id="edit" viewBox="0 0 24 24"><path d="m4 15 11-11q2-2 4 0l1 1q2 2 0 4L9 20l-6 1zm10-9 5 5"/></symbol>
+  <symbol id="trash" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3m4 0-1 15H6L5 6m5 4v7m4-7v7"/></symbol>
+  <symbol id="stack" viewBox="0 0 24 24"><rect x="6" y="6" width="15" height="15" rx="3"/><path d="M3 16V6q0-3 3-3h10"/></symbol>
+  <symbol id="orbit" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M17 6c8-2 7 2-3 8S-1 20 4 14"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+</svg>

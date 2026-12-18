@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Study workspace | LearnFlow</title>
+  <link rel="icon" href="/assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/study/workspace.css">
+  <script type="module" src="/src/app.mjs"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="wrap bar">
+    <a class="brand" href="/"><img src="/assets/mark.svg" width="42" height="42" alt="">LearnFlow</a>
+    <nav aria-label="Study">
+      <a href="#library">Library</a>
+      <a href="#review">Review <span id="due-count">0</span></a>
+      <a href="#history">History</a>
+    </nav>
+    <div class="tools">
+      <a href="/guide/" class="guide-link"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#book"/></svg>Guide</a>
+      <button id="backup" class="btn outline" disabled><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#download"/></svg>Backups</button>
+    </div>
+  </header>
+  <main class="wrap work" id="main">
+    <noscript>Enable JavaScript to use the study workspace. <a href="/guide/">Read the study guide.</a></noscript>
+    <div id="warning" role="alert" hidden>
+      <p></p><button class="btn outline" id="reload">Reload workspace</button>
+    </div>
+    <section id="library" hidden aria-labelledby="library-title">
+      <div class="heading">
+        <h1 id="library-title" tabindex="-1">Study library</h1>
+        <button class="btn primary" id="new-source"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#plus"/></svg>Add source</button>
+      </div>
+      <div id="summary" class="summary"></div>
+      <form class="filters" id="filters" role="search" hidden>
+        <label class="find"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#search"/></svg>
+          <input type="search" name="query" placeholder="Search notes and cards" aria-label="Search notes and cards" maxlength="250" autocomplete="off">
+        </label>
+        <select name="subject" aria-label="Filter by subject"></select>
+        <select name="topic" aria-label="Filter by topic"></select>
+        <select name="status" aria-label="Filter cards by schedule">
+          <option value="">All cards</option><option value="due">Due now</option><option value="scheduled">Scheduled</option>
+        </select>
+        <button class="subtle" id="clear" type="button">Clear</button>
+      </form>
+      <p id="result-count" class="sub" role="status"></p>
+      <div id="sources"></div>
+    </section>
+    <section id="review" hidden aria-labelledby="review-title">
+      <div class="heading"><h1 id="review-title" tabindex="-1">Review</h1><a class="subtle" href="#library">Back to library</a></div>
+      <div id="queue"></div>
+    </section>
+    <section id="history" hidden aria-labelledby="history-title">
+      <div class="heading"><h1 id="history-title" tabindex="-1">Study history</h1><a class="subtle" href="#review">Open review</a></div>
+      <p class="sub">Each rating counts as one review. A break of 30 minutes starts a new session.</p>
+      <div id="sessions"></div>
+    </section>
+    <div role="status" id="notice"></div>
+  </main>
+  <footer class="wrap foot"><span>LearnFlow · v0.2.0</span><a href="/guide/#backups"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#lock"/></svg>Saved in this browser · Back up your work</a></footer>
+  <dialog id="modal" aria-labelledby="modal-heading">
+    <div class="heading"><h2 id="modal-heading"></h2><button class="circle" id="close" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#close"/></svg></button></div>
+    <div id="body"></div>
+    <p id="error" role="alert"></p>
+  </dialog>
+  <template id="source-editor">
+    <form>
+      <label>Source title<input name="title" maxlength="150" required placeholder="e.g. Lecture 1 – Motion" autofocus></label>
+      <div class="pair">
+        <label>Subject<input name="subject" list="subjects" maxlength="80" placeholder="e.g. Physics"></label>
+        <label>Topic<input name="topic" list="topics" maxlength="80" placeholder="e.g. Gravity"></label>
+      </div>
+      <datalist id="subjects"></datalist><datalist id="topics"></datalist>
+      <label>Source notes<textarea name="text" maxlength="50000" required rows="7" placeholder="Paste or write your study notes"></textarea></label>
+      <div class="end"><button class="btn outline cancel" type="button">Cancel</button><button class="btn primary">Save source</button></div>
+    </form>
+  </template>
+  <template id="card-editor">
+    <form>
+      <label>Source<select name="sourceId" required></select></label>
+      <details class="notes"><summary>View source notes</summary><p class="written"></p></details>
+      <label>Question<textarea name="question" maxlength="1000" required rows="3" placeholder="What do you want to recall?" autofocus></textarea></label>
+      <label>Answer<textarea name="answer" maxlength="4000" required rows="4" placeholder="Write the answer in your own words"></textarea></label>
+      <p class="sub" id="preserved" hidden>Editing keeps this card’s schedule and review history.</p>
+      <div class="end"><button class="btn outline cancel" type="button">Cancel</button><button class="btn primary">Save card</button></div>
+    </form>
+  </template>
+  <template id="backups">
+    <div class="backup-content">
+      <p>Your notes, cards and history stay in this browser. Download a copy before changing devices, site addresses or browser settings.</p>
+      <p class="sub" id="present"></p>
+      <button class="btn primary" id="download">Download backup</button>
+      <p class="sub">The JSON file includes your full workspace in plain text. Keep it private.</p>
+      <hr>
+      <label>Restore from a backup<input type="file" id="file" accept=".json,application/json"></label>
+      <div id="preview" hidden>
+        <p id="incoming"></p>
+        <label class="ack"><input type="checkbox" id="confirm">I understand this replaces the entire workspace on this site, including review history.</label>
+        <button class="btn danger" id="restore" disabled>Replace workspace</button>
+      </div>
+    </div>
+  </template>
+</body>
+</html>

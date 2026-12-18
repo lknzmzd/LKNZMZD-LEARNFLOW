@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" stroke-linejoin="round" stroke-linecap="round">
+  <symbol id="notes" viewBox="0 0 88 78">
+    <g stroke="#252032" stroke-width="2.3" transform="rotate(-10 41 40)">
+      <rect x="16" y="11" width="45" height="57" rx="5" fill="#b5a4fb"/>
+      <rect x="21" y="8" width="45" height="57" rx="5" fill="#fffcf4"/>
+      <path d="M33 8v57" stroke="#c3b4ff"/>
+      <path d="M17 18h8m-8 10h8m-8 10h8m-8 10h8m-8 10h8M39 21h19M39 30h14M39 39h10"/>
+    </g>
+    <g stroke="#252032" stroke-width="2.3" transform="rotate(34 62 46)">
+      <path d="M57 25q0-4 5-4t5 4v34l-5 10-5-10Z" fill="#fce28c"/><path d="M57 30h10M57 57h10m-7 8h4"/>
+    </g>
+  </symbol>
+  <symbol id="cards" viewBox="0 0 88 78">
+    <g stroke="#252032" stroke-width="2.3">
+      <rect x="12" y="12" width="45" height="53" rx="5" transform="rotate(-14 34 39)" fill="#dcefa6"/>
+      <rect x="28" y="13" width="46" height="54" rx="5" transform="rotate(9 51 40)" fill="#bfacff"/>
+      <path d="M53 24q0 13 12 16-14 0-17 13 0-13-12-16 13 0 17-13Z" fill="white"/>
+      <path d="M73 6l-3 5m12 2-6 2M8 8l5 4" fill="none"/>
+    </g>
+  </symbol>
+  <symbol id="calendar" viewBox="0 0 88 78">
+    <g stroke="#252032" stroke-width="2.3" transform="rotate(-6 44 39)">
+      <rect x="14" y="15" width="57" height="51" rx="6" fill="#fcfcf7"/>
+      <path d="M14 30v-9q0-6 6-6h45q6 0 6 6v9Z" fill="#ffd89b"/>
+      <path d="M26 10v11m16-11v11m16-11v11M24 39h4m9 0h4m9 0h4m-30 9h4m9 0h4m-17 9h4m9 0h4"/>
+      <circle cx="63" cy="56" r="16" fill="#d9efa5"/><path d="m55 56 6 5 10-11" stroke-width="3" fill="none"/>
+    </g>
+  </symbol>
+</svg>

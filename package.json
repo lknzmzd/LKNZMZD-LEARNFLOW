@@ -1,13 +1,14 @@
 {
   "name": "lknzmzd-learnflow",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "scripts": {
     "start": "node server.mjs",
-    "test": "node --test"
+    "dev": "node server.mjs",
+    "test": "node --test",
+    "build": "node --test && node build.mjs",
+    "test:browser": "node scripts/serve-tests.mjs"
   },
-  "engines": {
-    "node": ">=20"
-  }
+  "engines": { "node": ">=20" }
 }

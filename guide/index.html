@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Study guide | LearnFlow</title>
+  <meta name="description" content="Learn how to build a flashcard library, review due cards, understand your session history and move a LearnFlow backup to another browser.">
+  <link rel="canonical" href="https://learnflow.lknzmzd.com/guide/">
+  <link rel="icon" href="/assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/guide/guide.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="wrap top">
+    <a class="brand" href="/"><img src="/assets/mark.svg" width="42" height="42" alt="">LearnFlow</a>
+    <a class="btn dark" href="/study/">Open workspace <svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#open"/></svg></a>
+  </header>
+  <main class="wrap manual" id="main">
+    <nav aria-label="On this page">
+      <strong>Study guide</strong>
+      <a href="#start">Your first card</a>
+      <a href="#library">Organize notes</a>
+      <a href="#review">Review schedule</a>
+      <a href="#history">Session history</a>
+      <a href="#backups">Backups &amp; privacy</a>
+    </nav>
+    <article>
+      <h1>Study with LearnFlow</h1>
+      <p class="lead">Start with one thing you want to remember. You can try the four astronomy cards in an empty library or use your own notes.</p>
+      <section id="start">
+        <h2>Your first card</h2>
+        <ol>
+          <li>Open your <a href="/study/#library">library</a> and select <strong>Add source</strong>. Give your notes a title and paste or write the text.</li>
+          <li>Select <strong>Save source</strong>, then <strong>Add card</strong>. Use <strong>View source notes</strong> to check your wording as you write a question and answer.</li>
+          <li>Select <strong>Save card</strong>. The card is ready for its first review.</li>
+        </ol>
+        <aside>
+          <strong>Example card · Physics / Motion</strong>
+          <p>What does a speed of 5 metres per second mean?</p>
+          <p>At that speed, an object travels 5 metres in one second.</p>
+        </aside>
+      </section>
+      <section id="library">
+        <h2>Organize your notes</h2>
+        <p>Use a subject for a broad area and a topic for a particular lesson. Both are optional. All cards linked to that source inherit those labels. Edit the source to change them.</p>
+        <p>Search matches titles, notes, labels, questions and answers. A match in a source shows its cards. A match only in a card shows that card under its source. Combine search with the subject, topic and schedule filters. <strong>Clear</strong> restores the full list.</p>
+        <p>Expand a source to see its notes and cards. Select a question to see the answer and next review. The pencil edits a card, including its source, without resetting its schedule. The bin deletes a card after confirmation.</p>
+        <p><strong>Deleting a source also deletes its cards and their history.</strong> Move any cards you want to keep first. Download a backup before deleting important notes.</p>
+      </section>
+      <section id="review">
+        <h2>Review on schedule</h2>
+        <p>Open <a href="/study/#review">Review</a> for all cards due now, starting with the oldest due time. Library filters do not limit this queue. Try to answer from memory before selecting <strong>Reveal answer</strong>. Compare your response to the answer or the original notes.</p>
+        <p>Each rating shows when that card will return. These are the intervals for a new card.</p>
+        <table>
+          <thead><tr><th>Rating</th><th>When to use it</th><th>Next review</th></tr></thead>
+          <tbody>
+            <tr><th>Again</th><td>You missed the answer.</td><td>10 minutes</td></tr>
+            <tr><th>Hard</th><td>You needed a strong hint.</td><td>1 day</td></tr>
+            <tr><th>Good</th><td>You recalled it with some effort.</td><td>1 day</td></tr>
+            <tr><th>Easy</th><td>You knew it immediately.</td><td>3 days</td></tr>
+          </tbody>
+        </table>
+        <p>Later reviews increase the previous interval by a factor of 1.2, 2 or 3 for Hard, Good or Easy, rounded up to whole days and capped at 365 days. Again resets the interval. A day is 24 hours from your rating. The queue checks for newly due cards every 15 seconds while the workspace is active.</p>
+      </section>
+      <section id="history">
+        <h2>Session history</h2>
+        <p><a href="/study/#history">History</a> groups ratings into sessions. A gap of 30 minutes or more starts a new session. Expand a session to see ratings, local times and current question wording. Counts show practice activity. One card can appear several times.</p>
+        <p>Older v0.1 cards retain their total review counts and due dates. That release did not record individual review times, so session details begin with v0.2.</p>
+      </section>
+      <section id="backups">
+        <h2>Backups &amp; privacy</h2>
+        <p>LearnFlow stores notes, cards and reviews in local storage for this browser profile and site address. A phone, a laptop, a preview URL and the main domain each have separate libraries. The app does not upload study content or sync it across devices.</p>
+        <ol>
+          <li>On the original site, open <strong>Backups</strong> and select <strong>Download backup</strong>. Keep the plain-text JSON file private.</li>
+          <li>On the destination site, back up any existing work first. Select <strong>Backups</strong> and choose the JSON file under <strong>Restore from a backup</strong>.</li>
+          <li>Check the source, card and review counts. Confirm the replacement, then select <strong>Replace workspace</strong>. Restoring replaces all local data for LearnFlow at this address. There is no merge or undo.</li>
+        </ol>
+        <aside><strong>Keep a separate copy.</strong><p>Clearing site data, switching browser profiles or closing a private browsing session can make notes unavailable. Anyone using the same profile may see them. Avoid sensitive material.</p></aside>
+        <p>Use one tab for edits. If another tab saves, copy any unsaved text before reloading. If storage is full, download a backup and free space before retrying. Backups must be valid LearnFlow JSON up to 16 MiB and fit your browser’s available storage.</p>
+        <p>If saving is disabled on opening, check site storage permissions and the address. Preserve existing site data while diagnosing the issue. A damaged workspace is left untouched.</p>
+      </section>
+      <a href="/study/" class="btn primary big">Open workspace <svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#right"/></svg></a>
+    </article>
+  </main>
+  <footer class="wrap foot"><span>LearnFlow by <a href="https://www.lknzmzd.com/">LKNZMZD</a></span><a href="/">Home</a><a href="https://github.com/lknzmzd/LKNZMZD-LEARNFLOW">GitHub</a></footer>
+</body>
+</html>

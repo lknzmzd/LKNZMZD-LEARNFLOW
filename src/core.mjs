@@ -1,15 +1,219 @@
-export function newState(){return {version:1,sources:[],cards:[]}}
+export const RATINGS = ['again', 'hard', 'good', 'easy'];
+export const DAY = 86_400_000;
+export const SESSION_GAP = 30 * 60_000;
 
-function clean(value,max){if(typeof value!=="string"||!value.trim()||value.trim().length>max)throw new Error("Enter text between 1 and "+max+" characters.");return value.trim()}
+export function newState() {
+  return { version: 2, sources: [], cards: [], history: [] };
+}
 
-export function addSource(state,{id,title,text}){if(!id||state.sources.some(s=>s.id===id))throw new Error("Invalid source ID.");return {...state,sources:[...state.sources,{id,title:clean(title,150),text:clean(text,50000)}]}}
+const hasText = (value, limit) => typeof value === 'string' && value.length <= limit && !!value.trim();
+const isId = id => hasText(id, 128) && !/[\x00-\x1f\x7f]/.test(id) && id.trim() === id;
+const isTime = value => Number.isSafeInteger(value) && value >= 0 && value <= 8_640_000_000_000_000;
+const isTag = value => value === '' || (hasText(value, 80) && value === normalizeTag(value));
+const shape = (obj, keys) => !!obj && typeof obj === 'object' && !Array.isArray(obj) &&
+  Object.keys(obj).length === keys.length && keys.every(key => Object.hasOwn(obj, key));
+const fold = text => text.normalize('NFC').toLowerCase();
 
-export function addCard(state,{id,sourceId,question,answer,now}){if(!id||state.cards.some(c=>c.id===id)||!state.sources.some(s=>s.id===sourceId)||!Number.isFinite(now))throw new Error("Invalid card or source.");return {...state,cards:[...state.cards,{id,sourceId,question:clean(question,1000),answer:clean(answer,4000),due:now,interval:0,reviews:0,lastRating:null}]}}
+function clean(value, max, label) {
+  if (!hasText(value, max)) throw new Error(label + ' must contain 1 to ' + max + ' characters.');
+  return value.trim();
+}
 
-export function dueCards(state,now){return state.cards.filter(c=>c.due<=now).sort((a,b)=>a.due-b.due||a.id.localeCompare(b.id))}
+function normalizeTag(value = '') {
+  if (typeof value !== 'string') throw new Error('Invalid subject or topic.');
+  return value.trim().replace(/\s+/gu, ' ').normalize('NFC');
+}
 
-export function reviewCard(state,id,rating,now){const card=state.cards.find(c=>c.id===id);if(!card||card.due>now||!Number.isFinite(now)||!["again","hard","good","easy"].includes(rating))throw new Error("Invalid or premature review.");const day=86400000;let interval;if(rating==="again")interval=0;else if(rating==="hard")interval=Math.max(1,Math.ceil(card.interval*1.2));else if(rating==="good")interval=Math.max(1,Math.ceil(card.interval*2));else interval=Math.max(3,Math.ceil(card.interval*3));interval=Math.min(365,interval);return {...state,cards:state.cards.map(c=>c.id===id?{...c,interval,due:now+(rating==="again"?600000:interval*day),reviews:c.reviews+1,lastRating:rating}:c)}}
+function tag(value, existing) {
+  const name = normalizeTag(value);
+  if (!isTag(name)) throw new Error('Subjects and topics can have up to 80 characters.');
+  return existing.find(label => fold(label) === fold(name)) ?? name;
+}
 
-export function metrics(state,now){return {sources:state.sources.length,cards:state.cards.length,due:dueCards(state,now).length,reviews:state.cards.reduce((sum,c)=>sum+c.reviews,0)}}
+function sourceFields(state, fields) {
+  const subject = tag(fields.subject, state.sources.map(s => s.subject));
+  const topic = tag(fields.topic, state.sources.filter(s => s.subject === subject).map(s => s.topic));
+  return { title: clean(fields.title, 150, 'Title'), text: clean(fields.text, 50000, 'Notes'), subject, topic };
+}
 
-export function validState(s){if(!s||s.version!==1||!Array.isArray(s.sources)||!Array.isArray(s.cards))return false;const ids=new Set();for(const x of s.sources){if(!x||typeof x.id!=="string"||!x.id||ids.has(x.id)||typeof x.title!=="string"||!x.title.trim()||x.title.length>150||typeof x.text!=="string"||!x.text.trim()||x.text.length>50000)return false;ids.add(x.id)}const cards=new Set();for(const c of s.cards){if(!c||typeof c.id!=="string"||!c.id||cards.has(c.id)||!ids.has(c.sourceId)||typeof c.question!=="string"||!c.question.trim()||c.question.length>1000||typeof c.answer!=="string"||!c.answer.trim()||c.answer.length>4000||!Number.isFinite(c.due)||!Number.isInteger(c.interval)||c.interval<0||c.interval>365||!Number.isInteger(c.reviews)||c.reviews<0||![null,"again","hard","good","easy"].includes(c.lastRating))return false;cards.add(c.id)}return true}
+function cardFields(state, fields) {
+  if (!state.sources.some(s => s.id === fields.sourceId)) throw new Error('Choose an existing source.');
+  return {
+    sourceId: fields.sourceId,
+    question: clean(fields.question, 1000, 'Question'),
+    answer: clean(fields.answer, 4000, 'Answer')
+  };
+}
+
+function find(items, id) {
+  const item = items.find(row => row.id === id);
+  if (!item) throw new Error('This item no longer exists.');
+  return item;
+}
+
+function assertNew(items, id) {
+  if (!isId(id) || items.some(row => row.id === id)) throw new Error('Invalid or duplicate identifier.');
+}
+
+export function addSource(state, fields) {
+  assertNew(state.sources, fields.id);
+  return { ...state, sources: [...state.sources, { id: fields.id, ...sourceFields(state, fields) }] };
+}
+
+export function editSource(state, id, fields) {
+  const old = find(state.sources, id);
+  const changes = sourceFields(state, { ...old, ...fields });
+  return { ...state, sources: state.sources.map(s => s === old ? { id, ...changes } : s) };
+}
+
+export function addCard(state, fields) {
+  assertNew(state.cards, fields.id);
+  if (!isTime(fields.now)) throw new Error('Invalid creation date.');
+  const card = { id: fields.id, ...cardFields(state, fields),
+    due: fields.now, interval: 0, reviews: 0, lastRating: null };
+  return { ...state, cards: [...state.cards, card] };
+}
+
+export function editCard(state, id, fields) {
+  const old = find(state.cards, id);
+  const changes = cardFields(state, { ...old, ...fields });
+  return { ...state, cards: state.cards.map(c => c === old ? { ...c, ...changes } : c) };
+}
+
+function withoutCards(state, ids) {
+  return { ...state, cards: state.cards.filter(c => !ids.has(c.id)),
+    history: state.history.filter(entry => !ids.has(entry.cardId)) };
+}
+
+export function deleteCard(state, id) {
+  find(state.cards, id);
+  return withoutCards(state, new Set([id]));
+}
+
+export function deleteSource(state, id) {
+  find(state.sources, id);
+  const ids = new Set(state.cards.filter(c => c.sourceId === id).map(c => c.id));
+  return { ...withoutCards(state, ids), sources: state.sources.filter(s => s.id !== id) };
+}
+
+export function dueCards(state, now) {
+  return state.cards.filter(c => c.due <= now).sort((a, b) => a.due - b.due || a.id.localeCompare(b.id));
+}
+
+export function schedule(interval, rating) {
+  switch (rating) {
+    case 'again': return 0;
+    case 'hard': return Math.min(365, Math.max(1, Math.ceil(interval * 1.2)));
+    case 'good': return Math.min(365, Math.max(1, interval * 2));
+    case 'easy': return Math.min(365, Math.max(3, interval * 3));
+    default: throw new Error('Choose a valid rating.');
+  }
+}
+
+export function reviewCard(state, id, rating, now) {
+  const card = find(state.cards, id);
+  if (!isTime(now) || card.due > now) throw new Error('This card is not due yet.');
+  const interval = schedule(card.interval, rating);
+  const due = now + (interval * DAY || 600_000);
+  if (!isTime(due)) throw new Error('Invalid review date.');
+  const update = { ...card, due, interval, reviews: card.reviews + 1, lastRating: rating };
+  return { ...state, cards: state.cards.map(c => c === card ? update : c),
+    history: [...state.history, { cardId: id, at: now, rating }] };
+}
+
+export function metrics(state, now) {
+  return {
+    sources: state.sources.length,
+    cards: state.cards.length,
+    due: state.cards.reduce((sum, c) => sum + Number(c.due <= now), 0),
+    reviews: state.cards.reduce((sum, c) => sum + c.reviews, 0)
+  };
+}
+
+// A source match includes its cards. A card-only match includes just the matching cards.
+export function searchLibrary(state, { query = '', subject = '', topic = '', status = '' }, now) {
+  const term = fold(query.trim());
+  const bySource = new Map();
+  for (const card of state.cards) {
+    if (!bySource.has(card.sourceId)) bySource.set(card.sourceId, []);
+    bySource.get(card.sourceId).push(card);
+  }
+  const groups = [];
+  for (const source of state.sources) {
+    if ((subject && source.subject !== subject) || (topic && source.topic !== topic)) continue;
+    const all = bySource.get(source.id) ?? [];
+    const sourceMatch = !term || [source.title, source.text, source.subject, source.topic]
+      .some(value => fold(value).includes(term));
+    const cards = all.filter(card => {
+      if (status === 'due' && card.due > now) return false;
+      if (status === 'scheduled' && card.due <= now) return false;
+      return sourceMatch || fold(card.question).includes(term) || fold(card.answer).includes(term);
+    });
+    if (cards.length || (!status && sourceMatch)) groups.push({ source, cards, total: all.length });
+  }
+  return groups;
+}
+
+export function studySessions(state) {
+  const sessions = [];
+  for (const entry of [...state.history].sort((a, b) => a.at - b.at)) {
+    let current = sessions.at(-1);
+    if (!current || entry.at - current.end >= SESSION_GAP) {
+      current = { start: entry.at, end: entry.at, entries: [], again: 0, hard: 0, good: 0, easy: 0 };
+      sessions.push(current);
+    }
+    current.end = entry.at;
+    current[entry.rating]++;
+    current.entries.push(entry);
+  }
+  return sessions.reverse();
+}
+
+// Reject unknown fields and malformed relationships before data reaches storage or the UI.
+export function validState(state) {
+  if (!shape(state, ['version','sources','cards','history']) || state.version !== 2 ||
+      !Array.isArray(state.sources) || !Array.isArray(state.cards) || !Array.isArray(state.history)) return false;
+  const ids = new Set();
+  for (const s of state.sources) {
+    if (!shape(s, ['id','title','text','subject','topic']) || !isId(s.id) || ids.has(s.id) ||
+        !hasText(s.title, 150) || !hasText(s.text, 50000) || !isTag(s.subject) || !isTag(s.topic)) return false;
+    ids.add(s.id);
+  }
+  const cards = new Map();
+  let total = 0;
+  for (const c of state.cards) {
+    if (!shape(c, ['id','sourceId','question','answer','due','interval','reviews','lastRating']) ||
+        !isId(c.id) || cards.has(c.id) || !ids.has(c.sourceId) ||
+        !hasText(c.question, 1000) || !hasText(c.answer, 4000) || !isTime(c.due) ||
+        !Number.isInteger(c.interval) || c.interval < 0 || c.interval > 365 ||
+        !Number.isSafeInteger(c.reviews) || c.reviews < 0 ||
+        (c.reviews === 0 ? c.lastRating !== null : !RATINGS.includes(c.lastRating)) ||
+        (c.interval === 0) !== (c.lastRating === null || c.lastRating === 'again')) return false;
+    total += c.reviews;
+    if (!Number.isSafeInteger(total)) return false;
+    cards.set(c.id, { card: c, count: 0, last: null });
+  }
+  for (const event of state.history) {
+    if (!shape(event, ['cardId','at','rating']) || !cards.has(event.cardId) ||
+        !isTime(event.at) || !RATINGS.includes(event.rating)) return false;
+    const info = cards.get(event.cardId);
+    if (++info.count > info.card.reviews || event.at >= info.card.due ||
+        (info.last && event.at <= info.last.at)) return false;
+    info.last = event;
+  }
+  for (const { card, last } of cards.values()) {
+    if (last && (last.rating !== card.lastRating || last.at + (card.interval * DAY || 600_000) !== card.due)) return false;
+  }
+  return true;
+}
+
+export function upgrade(value) {
+  let state = value;
+  if (value?.version === 1 && shape(value, ['version','sources','cards']) &&
+      Array.isArray(value.sources) && value.sources.every(s => shape(s, ['id','title','text']))) {
+    state = { version: 2, sources: value.sources.map(s => ({ ...s, subject: '', topic: '' })),
+      cards: value.cards, history: [] };
+  }
+  if (!validState(state)) throw new Error('Unsupported or damaged LearnFlow workspace.');
+  return state;
+}

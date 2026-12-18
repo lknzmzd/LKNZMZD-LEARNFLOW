@@ -1,21 +1,475 @@
-import {newState,addSource,addCard,dueCards,reviewCard,metrics,validState} from './core.mjs';
-const key='lknzmzd.learnflow.v1', $=id=>document.getElementById(id);
-let state=newState(), blocked=false, revealed=null;
-function status(message){$('status').textContent=message}
-try{const saved=localStorage.getItem(key);if(saved!==null){const parsed=JSON.parse(saved);if(!validState(parsed))throw Error('Invalid stored data');state=parsed}}catch{blocked=true;status('Stored data could not be read. Changes are disabled to avoid overwriting it.')}
-function save(next){if(blocked)throw Error('Storage unavailable; changes disabled.');localStorage.setItem(key,JSON.stringify(next));state=next}
-function el(tag,text,cls){const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(cls)node.className=cls;return node}
-function action(label,fn){const b=el('button',label);b.type='button';b.disabled=blocked;b.addEventListener('click',fn);return b}
-function perform(fn){try{fn();status('Saved locally.');render()}catch(e){status(e.message||'Unable to save.');}}
-$('source-form').addEventListener('submit',e=>{e.preventDefault();perform(()=>{const f=new FormData(e.target);save(addSource(state,{id:crypto.randomUUID(),title:f.get('title'),text:f.get('text')}));e.target.reset()})});
-$('card-form').addEventListener('submit',e=>{e.preventDefault();perform(()=>{const f=new FormData(e.target);save(addCard(state,{id:crypto.randomUUID(),sourceId:f.get('sourceId'),question:f.get('question'),answer:f.get('answer'),now:Date.now()}));e.target.reset()})});
-function render(){const now=Date.now(),m=metrics(state,now),due=dueCards(state,now);$('metrics').replaceChildren(...Object.entries(m).map(([label,value])=>{const box=el('div',undefined,'metric');box.append(el('strong',String(value)),el('span',label[0].toUpperCase()+label.slice(1)));return box}));
-const select=$('card-form').elements.sourceId,previous=select.value;select.replaceChildren(...state.sources.map(s=>{const o=el('option',s.title);o.value=s.id;return o}));if(state.sources.some(s=>s.id===previous))select.value=previous;
-$('source-form').querySelector('button').disabled=blocked;$('card-form').querySelector('button').disabled=blocked||!state.sources.length;
-$('library').replaceChildren(...state.sources.map(s=>{const d=el('details',undefined,'item');d.append(el('summary',s.title),el('p',s.text));return d}));if(!state.sources.length)$('library').append(el('p','No sources yet.'));
-$('collection').replaceChildren(...state.cards.map(c=>{const d=el('details',undefined,'item');d.append(el('summary',c.question),el('p',c.answer),el('small','Next review: '+new Date(c.due).toLocaleString()));return d}));if(!state.cards.length)$('collection').append(el('p','No cards yet.'));
-$('queue').textContent=due.length+' card(s) due now';const root=$('review');root.replaceChildren();if(!due.length){revealed=null;root.append(el('p',state.cards.length?'You are caught up. Return when your cards are due.':'Create a card to start reviewing.'));return}
-const c=due[0],s=state.sources.find(x=>x.id===c.sourceId);root.append(el('small',s.title),el('h3',c.question));if(revealed!==c.id){root.append(action('Reveal answer',()=>{revealed=c.id;renderReview()}));return}root.append(el('p',c.answer,'item'),el('p','Rate how well you recalled the answer.'));const notes=el('details',undefined,'item');notes.append(el('summary','View source notes'),el('p',s.text));root.append(notes);
-for(const [rating,label] of [['again','Again · 10 min'],['hard','Hard'],['good','Good'],['easy','Easy']])root.append(action(label,()=>perform(()=>{save(reviewCard(state,c.id,rating,Date.now()));revealed=null})))}
-function renderReview(){render();$('review').querySelector('button')?.focus()}
-render();window.addEventListener('focus',()=>{try{const raw=localStorage.getItem(key);const latest=raw===null?newState():JSON.parse(raw);if(!validState(latest))throw Error('Invalid data');if(JSON.stringify(latest)!==JSON.stringify(state)){state=latest;revealed=null;render()}}catch{blocked=true;status('Stored data changed or became unavailable. Reload before continuing.');render()}});window.addEventListener('storage',e=>{if(e.key===key||e.key===null){blocked=true;status('Workspace changed in another tab. Reload before continuing.');render()}});
+import {
+  addSource, editSource, deleteSource, addCard, editCard, deleteCard, searchLibrary,
+  metrics, dueCards, schedule, reviewCard, studySessions, RATINGS
+} from './core.mjs';
+import { KEY, MAX_BYTES, openWorkspace, backup, readBackup } from './storage.mjs';
+import { examples } from './samples.mjs';
+import { $, count, titleCase, displayDate, element as el, button, tool, link, empty, options } from './ui.mjs';
+
+const filters = $('filters');
+const modal = $('modal');
+const routes = ['library', 'review', 'history'];
+let store;
+let blocked = false;
+let saving = false;
+let noticeTimer;
+let cardInView;
+let revealed = false;
+let nextDue = Infinity;
+let expanded = new Set();
+
+function route() {
+  const name = location.hash.slice(1);
+  return routes.includes(name) ? name : 'library';
+}
+
+function message(text, error = false) {
+  if (modal.open) {
+    $('error').textContent = text;
+    return;
+  }
+  clearTimeout(noticeTimer);
+  $('notice').textContent = text;
+  $('notice').classList.toggle('failed', error);
+  noticeTimer = setTimeout(() => { $('notice').textContent = ''; }, error ? 9000 : 3500);
+}
+
+function block(reason) {
+  blocked = true;
+  $('warning').hidden = false;
+  $('warning').querySelector('p').textContent = reason;
+  for (const id of routes) $(id).inert = true;
+  $('backup').disabled = true;
+  if (modal.open) message(reason, true);
+}
+
+function checkFresh() {
+  if (blocked) return;
+  try {
+    if (store.changed()) block('Another tab changed the workspace. Copy any unsaved text, then reload.');
+  } catch {
+    block('Browser storage is unavailable. Check site permissions before reloading.');
+  }
+}
+
+// Serialize writes between supporting tabs. The store also compares its snapshot before every save.
+async function commit(change, success, after = () => {}) {
+  if (blocked || saving) return;
+  saving = true;
+  try {
+    const save = () => {
+      if (blocked) throw new Error('Reload the workspace before making changes.');
+      store.save(change(store.state));
+    };
+    if (navigator.locks) await navigator.locks.request(KEY, save);
+    else save();
+  } catch (error) {
+    checkFresh();
+    if (!blocked) message(error.name === 'QuotaExceededError'
+      ? 'Browser storage is full. Nothing was saved. Download a backup before freeing space.'
+      : error.message, true);
+    return;
+  } finally {
+    saving = false;
+  }
+  if (modal.open) modal.close();
+  after();
+  render();
+  message(success);
+}
+
+function dialog(title, content) {
+  $('modal-heading').textContent = title;
+  $('body').replaceChildren(content);
+  $('error').textContent = '';
+  const cancel = $('body').querySelector('.cancel');
+  if (cancel) cancel.onclick = () => modal.close();
+  modal.showModal();
+  modal.scrollTop = 0;
+}
+
+function sourceEditor(source) {
+  const form = $('source-editor').content.firstElementChild.cloneNode(true);
+  for (const key of ['title','subject','topic','text']) form.elements[key].value = source?.[key] ?? '';
+  options(form.querySelector('#subjects'), store.state.sources.map(s => s.subject));
+  options(form.querySelector('#topics'), store.state.sources.map(s => s.topic));
+  form.onsubmit = event => {
+    event.preventDefault();
+    const fields = Object.fromEntries(new FormData(form));
+    const id = source?.id ?? crypto.randomUUID();
+    commit(state => source ? editSource(state, id, fields) : addSource(state, { id, ...fields }),
+      'Source saved.', () => showSource(id));
+  };
+  dialog(source ? 'Edit source' : 'Add source', form);
+}
+
+function cardEditor(source, card) {
+  const form = $('card-editor').content.firstElementChild.cloneNode(true);
+  const input = form.elements.sourceId;
+  store.state.sources.forEach((s, i) => {
+    const name = [s.subject, s.topic, s.title].filter(Boolean).join(' / ');
+    input.add(new Option((i + 1) + '. ' + name, s.id));
+  });
+  input.value = source.id;
+  input.onchange = () => {
+    form.querySelector('.written').textContent = store.state.sources.find(s => s.id === input.value).text;
+  };
+  input.onchange();
+  if (card) {
+    form.elements.question.value = card.question;
+    form.elements.answer.value = card.answer;
+    form.querySelector('#preserved').hidden = false;
+  }
+  form.onsubmit = event => {
+    event.preventDefault();
+    const fields = Object.fromEntries(new FormData(form));
+    commit(state => card ? editCard(state, card.id, fields) :
+      addCard(state, { id: crypto.randomUUID(), ...fields, now: Date.now() }),
+    'Card saved.', () => showSource(fields.sourceId));
+  };
+  dialog(card ? 'Edit card' : 'Add card', form);
+}
+
+function confirmDelete(source, card) {
+  const cards = card ? [card] : store.state.cards.filter(c => c.sourceId === source.id);
+  const reviews = cards.reduce((sum,c) => sum + c.reviews, 0);
+  const what = card ? 'card' : 'source';
+  const label = card ? card.question : source.title;
+  const impact = card ? count(reviews, 'review') : count(cards.length, 'card') + ' and ' + count(reviews, 'review');
+  const remove = button('Delete ' + what, 'btn danger', () => {
+    commit(state => card ? deleteCard(state, card.id) : deleteSource(state, source.id),
+      titleCase(what) + ' deleted.', () => { if (!card) expanded.delete(source.id); });
+  });
+  const cancel = button('Cancel', 'btn outline cancel', () => modal.close());
+  cancel.autofocus = true;
+  dialog('Delete ' + what + '?', el('div', 'confirm',
+    el('strong', 'excerpt', label),
+    el('p', '', 'This permanently removes the ' + what + ' and its linked data (' + impact + ').'),
+    el('div', 'end', cancel, remove)));
+}
+
+function summary(state) {
+  const m = metrics(state, Date.now());
+  return [count(m.sources, 'source'), count(m.cards, 'card'), count(m.reviews, 'review')].join(' · ');
+}
+
+function backups() {
+  dialog('Backups', $('backups').content.cloneNode(true));
+  $('present').textContent = 'Current workspace · ' + summary(store.state);
+  $('download').onclick = () => {
+    try {
+      const file = new Blob([backup(store.state)], { type: 'application/json' });
+      const url = URL.createObjectURL(file);
+      const a = link('Download', '', url);
+      a.download = 'learnflow-' + new Date().toISOString().replaceAll(':','-') + '.json';
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch (error) { message(error.message, true); }
+  };
+  const input = $('file');
+  const consent = $('confirm');
+  const restore = $('restore');
+  const preview = $('preview');
+  let candidate;
+  let attempt = 0;
+  input.onchange = async () => {
+    const thisAttempt = ++attempt;
+    candidate = null;
+    preview.hidden = true;
+    restore.disabled = true;
+    consent.checked = false;
+    message('');
+    const file = input.files[0];
+    if (!file) return;
+    try {
+      if (file.size > MAX_BYTES) throw new Error('Choose a backup up to 16 MiB.');
+      const text = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer());
+      if (thisAttempt !== attempt || !input.isConnected || !modal.open) return;
+      const { state, exportedAt } = readBackup(text);
+      candidate = state;
+      const when = exportedAt === null ? 'Recovered workspace' : 'Backup from ' + displayDate(exportedAt);
+      $('incoming').textContent = when + ' · ' + summary(state);
+      preview.hidden = false;
+      consent.focus();
+    } catch (error) {
+      if (thisAttempt === attempt && input.isConnected && modal.open) message(error.message, true);
+    }
+  };
+  consent.onchange = () => { restore.disabled = !consent.checked || !candidate; };
+  restore.onclick = () => {
+    if (!candidate || !consent.checked) return;
+    const selected = candidate;
+    commit(() => selected, 'Workspace restored.', () => {
+      clearFilters();
+      expanded.clear();
+      revealed = false;
+      location.hash = 'library';
+    });
+  };
+}
+
+function addExamples() {
+  const id = crypto.randomUUID();
+  commit(state => {
+    const source = { id, subject: 'Astronomy', topic: 'Solar system', title: 'The solar system',
+      text: examples.map(c => c.answer).join('\n\n') };
+    return examples.reduce((next, c) => addCard(next, {
+      id: crypto.randomUUID(), sourceId: id, question: c.question, answer: c.answer, now: Date.now()
+    }), addSource(state, source));
+  }, 'Added four example cards.', () => showSource(id));
+}
+
+function showSource(id) {
+  clearFilters();
+  expanded.add(id);
+  requestAnimationFrame(() => {
+    const target = [...$('sources').children].find(node => node.dataset.source === id);
+    target?.querySelector('summary')?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: 'nearest' });
+  });
+}
+
+function clearFilters() {
+  for (const field of ['query', 'subject', 'topic', 'status']) filters.elements[field].value = '';
+}
+
+function updateFilters() {
+  const data = store.state.sources;
+  const { subject, topic } = filters.elements;
+  options(subject, data.map(s => s.subject), 'All subjects');
+  options(topic, data.filter(s => !subject.value || s.subject === subject.value).map(s => s.topic), 'All topics');
+}
+
+function cardRow(source, card, now) {
+  const details = el('details', 'entry',
+    el('summary', 'written', card.question),
+    el('p', 'written', card.answer),
+    el('p', 'sub', count(card.reviews, 'review') + ' · Next review ' + displayDate(card.due)));
+  const due = card.due <= now;
+  const badge = el('span', due ? 'badge due' : 'badge', due ? 'Due now' : 'Scheduled');
+  return el('div', 'row', details, badge,
+    tool('Edit card', 'edit', () => cardEditor(source, card)),
+    tool('Delete card', 'trash', () => confirmDelete(source, card)));
+}
+
+function sourceGroup({source, cards, total}, now, filtered) {
+  const tags = [source.subject, source.topic].filter(Boolean).join(' / ');
+  const info = el('span', 'source-info', el('strong', '', source.title));
+  if (tags) info.prepend(el('span', 'tags', tags));
+  const size = total === cards.length ? count(total, 'card') : cards.length + ' of ' + count(total, 'card');
+  const toggle = el('summary', 'source-title', info, el('span', 'sub', size));
+  const details = el('details', 'group', toggle);
+  details.open = filtered || expanded.has(source.id);
+  const actions = el('div', 'manage',
+    button('Add card', 'btn dark', () => cardEditor(source), 'plus'),
+    button('Edit source', 'subtle', () => sourceEditor(source), 'edit'),
+    button('Delete source', 'subtle remove', () => confirmDelete(source), 'trash'));
+  const notes = el('details', 'notes', el('summary', '', 'View source notes'), el('p', 'written', source.text));
+  const list = el('div', 'card-list');
+  function populate() {
+    if (details.open && !list.childElementCount) {
+      if (cards.length) list.append(...cards.map(c => cardRow(source, c, now)));
+      else list.append(el('p', 'sub first', 'Add a card to start practicing this source.'));
+    }
+  }
+  details.ontoggle = () => {
+    if (!details.isConnected) return;
+    if (!filtered) {
+      if (details.open) expanded.add(source.id);
+      else expanded.delete(source.id);
+    }
+    populate();
+  };
+  details.append(actions, notes, list);
+  details.dataset.source = source.id;
+  populate();
+  return details;
+}
+
+function renderSources() {
+  const state = store.state;
+  const fields = Object.fromEntries(new FormData(filters));
+  const filtered = Object.values(fields).some(Boolean);
+  $('clear').disabled = !filtered;
+  const target = $('sources');
+  const now = Date.now();
+  const matches = searchLibrary(state, fields, now);
+  const total = matches.reduce((sum,g) => sum + g.cards.length, 0);
+  $('result-count').textContent = filtered ? count(matches.length, 'source') + ' · ' + count(total, 'card') : '';
+  if (!state.sources.length) {
+    target.replaceChildren(empty('notes', 'Add your first notes',
+      'A source is a set of notes. Save one, then write a flashcard for each idea you want to remember.',
+      button('Add a source', 'btn dark', () => sourceEditor(), 'plus'),
+      button('Try 4 example cards', 'subtle', addExamples)));
+  } else if (!matches.length) {
+    target.replaceChildren(empty('cards', 'No matches', 'Try fewer filters or a different search.',
+      button('Clear filters', 'btn outline', resetSearch)));
+  } else {
+    target.replaceChildren(...matches.reverse().map(group => sourceGroup(group, now, filtered)));
+  }
+}
+
+function resetSearch() {
+  clearFilters();
+  updateFilters();
+  renderSources();
+  filters.elements.query.focus();
+}
+
+function renderLibrary(m) {
+  const stats = [['Sources',m.sources],['Cards',m.cards],['Reviews',m.reviews],['Due now',m.due]];
+  $('summary').replaceChildren(...stats.map(([label, n]) => el('div', 'stat', el('span','',label), el('strong','',String(n)))));
+  if (m.due) $('summary').append(link('Review now →', 'btn dark', '#review'));
+  filters.hidden = !m.sources;
+  updateFilters();
+  renderSources();
+}
+
+function renderReview(now) {
+  const state = store.state;
+  const queue = dueCards(state, now);
+  const target = $('queue');
+  const card = queue[0];
+  if (cardInView !== card?.id) revealed = false;
+  cardInView = card?.id;
+  if (!card) {
+    const hasCards = !!state.cards.length;
+    target.replaceChildren(empty('calendar', hasCards ? 'You’re caught up' : 'No cards yet',
+      hasCards ? 'Next review ' + displayDate(nextDue) + '.' : 'Add a source and a flashcard in your library.',
+      link(hasCards ? 'View history' : 'Open library', 'btn dark', hasCards ? '#history' : '#library')));
+    target.firstElementChild.tabIndex = -1;
+    return;
+  }
+
+  const source = state.sources.find(s => s.id === card.sourceId);
+  const root = el('div', 'review-card',
+    el('div','review-meta',el('span','tags',source.title),el('span','sub', count(queue.length, 'card') + ' due')),
+    el('h2','written',card.question));
+  if (!revealed) {
+    root.append(button('Reveal answer', 'btn primary big', () => {
+      revealed = true;
+      renderReview(Date.now());
+      const answer = $('queue').querySelector('.solution');
+      if (answer) answer.focus();
+    }, 'flip'));
+  } else {
+    const answer = el('p','written solution',card.answer);
+    answer.tabIndex = -1;
+    root.append(answer, el('details','notes',el('summary','','View source notes'),el('p','written',source.text)),
+      el('p','sub','How well did you remember?'));
+    const controls = el('div','ratings');
+    for (const rating of RATINGS) {
+      const interval = schedule(card.interval, rating);
+      const rate = button(titleCase(rating), 'btn outline ' + rating, () => {
+        commit(s => reviewCard(s, card.id, rating, Date.now()), 'Review saved.', () => {
+          revealed = false;
+          requestAnimationFrame(() => $('queue').querySelector('button,.empty')?.focus());
+        });
+      });
+      rate.append(el('small','',interval ? count(interval, 'day') : '10 min'));
+      controls.append(rate);
+    }
+    root.append(controls);
+  }
+  target.replaceChildren(root);
+}
+
+function renderHistory(m) {
+  const { cards, history } = store.state;
+  const groups = studySessions(store.state);
+  const target = $('sessions');
+  target.replaceChildren();
+  const older = m.reviews - history.length;
+  if (older) target.append(el('p', 'legacy', count(older, 'review') + ' from an earlier version · No session timestamps available.'));
+  if (!groups.length) {
+    target.append(empty('calendar', 'No recorded sessions yet', 'Rate a card to record your first session.',
+      link('Open review', 'btn dark', '#review')));
+    return;
+  }
+  const lookup = new Map(cards.map(c => [c.id, c.question]));
+  for (const session of groups) {
+    const breakdown = RATINGS.map(r => titleCase(r) + ' ' + session[r]).join(' · ');
+    const title = el('summary', 'source-title',
+      el('span', 'source-info', el('strong','', displayDate(session.start)), el('span','sub',breakdown)),
+      el('span', 'sub', count(session.entries.length, 'review')));
+    const group = el('details','group', title);
+    group.ontoggle = () => {
+      if (!group.open || group.childElementCount > 1) return;
+      for (const entry of session.entries) {
+        group.append(el('div', 'row', el('div','entry',
+          el('p','sub',displayDate(entry.at)),el('p','written',lookup.get(entry.cardId))),
+          el('span','badge',titleCase(entry.rating))));
+      }
+    };
+    target.append(group);
+  }
+}
+
+function render() {
+  if (blocked) return;
+  const now = Date.now();
+  const m = metrics(store.state, now);
+  const view = route();
+  nextDue = store.state.cards.reduce((min,c) => c.due > now ? Math.min(c.due, min) : min, Infinity);
+  $('due-count').textContent = m.due;
+  for (const name of routes) {
+    $(name).hidden = view !== name;
+    const nav = document.querySelector('nav a[href="#' + name + '"]');
+    if (view === name) nav.setAttribute('aria-current','page');
+    else nav.removeAttribute('aria-current');
+  }
+  // Remove hidden study material so a later deletion or restore leaves no stale cards in the page.
+  if (view !== 'library') $('sources').replaceChildren();
+  if (view !== 'review') $('queue').replaceChildren();
+  if (view !== 'history') $('sessions').replaceChildren();
+  if (view === 'library') renderLibrary(m);
+  else if (view === 'review') renderReview(now);
+  else renderHistory(m);
+}
+
+function refresh() {
+  checkFresh();
+  if (!blocked && !modal.open && Date.now() >= nextDue) render();
+}
+
+$('reload').onclick = () => location.reload();
+$('close').onclick = () => modal.close();
+modal.addEventListener('close', () => {
+  if (!modal.open) $('body').replaceChildren();
+});
+$('backup').onclick = backups;
+$('new-source').onclick = () => sourceEditor();
+$('clear').onclick = resetSearch;
+filters.onsubmit = e => e.preventDefault();
+filters.elements.query.oninput = renderSources;
+filters.onchange = e => {
+  if (e.target === filters.elements.subject) {
+    filters.elements.topic.value = '';
+    updateFilters();
+  }
+  if (e.target !== filters.elements.query) renderSources();
+};
+try {
+  store = openWorkspace(localStorage);
+} catch {
+  block('Cannot read this workspace. Saving is disabled to protect existing data. Check storage permissions or see the guide.');
+  $('warning').append(link('Storage help', 'subtle', '/guide/#backups'));
+}
+
+if (store) {
+  $('backup').disabled = false;
+  render();
+  window.addEventListener('hashchange', () => {
+    if (modal.open) modal.close();
+    revealed = false;
+    render();
+    $(route() + '-title').focus({ preventScroll: true });
+    window.scrollTo(0,0);
+  });
+  window.addEventListener('storage', e => { if (e.key === KEY || e.key === null) checkFresh(); });
+  window.addEventListener('focus', refresh);
+  window.addEventListener('pageshow', refresh);
+  setInterval(refresh, 15_000);
+}

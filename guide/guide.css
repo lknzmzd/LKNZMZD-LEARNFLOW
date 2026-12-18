@@ -1,0 +1,28 @@
+.manual { display:grid; grid-template-columns:230px minmax(0,720px); gap:8%; justify-content:center; padding:60px 0 90px }
+.manual nav { flex-direction:column; align-items:flex-start; gap:0; position:sticky; top:40px; align-self:start; border-left:3px solid #cdbff9; padding-left:22px }
+.manual nav strong { font-size:1.07rem; margin-bottom:12px }
+.manual nav a { padding:7px 0; color:var(--muted) }
+.manual nav a:hover,article a:not(.btn) { color:var(--violet); text-decoration:underline; text-underline-offset:3px }
+article { font-size:1.07rem; line-height:1.65 }
+article .lead { font-size:1.2rem; color:var(--muted); margin-top:16px }
+article section { margin:40px 0; scroll-margin-top:24px; padding-top:32px; border-top:1px solid var(--line) }
+article h2 { font-size:clamp(1.48rem,3vw,2rem); margin-bottom:18px }
+article p,article ol,article aside,table { margin:14px 0 }
+article li { margin-bottom:8px }
+article ol { padding-left:24px }
+article li::marker { color:var(--violet); font-weight:bold }
+article aside { padding:22px 26px; border-radius:20px; background:var(--lilac) }
+article aside p { margin:8px 0 0 }
+table { width:100%; text-align:left; border-collapse:collapse; font-size:.96rem }
+td,th { padding:12px 10px; border-bottom:1px solid var(--line) }
+thead { background:var(--mint) }
+@media (max-width:780px) {
+  .manual { display:block; padding:28px 0 50px }
+  .manual nav { position:static; flex-direction:row; flex-wrap:wrap; gap:0 18px; padding-left:14px; margin-bottom:32px }
+  .manual nav strong { flex-basis:100%; margin-bottom:6px }
+  .manual nav a { padding:4px 0; text-decoration:underline; text-underline-offset:3px }
+  article { font-size:1rem }
+  article .lead { font-size:1.07rem }
+  table { font-size:.88rem; line-height:1.4 }
+  th,td { padding:9px 5px }
+}

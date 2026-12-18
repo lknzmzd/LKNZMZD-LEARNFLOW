@@ -1,8 +1,71 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><title>LearnFlow | Study workspace</title><link rel="stylesheet" href="./style.css"></head>
-<body><header><span class="brand">LKNZMZD / LEARNFLOW</span><span class="tag">LOCAL WORKSPACE · v0.1.0</span></header>
-<main><section class="intro"><p class="eyebrow">LEARNING WORKSPACE</p><h1>Make what you learn stick.</h1><p>Capture your study material, practice active recall, and return to what you need to remember.</p></section>
-<div id="status" role="status" aria-live="polite"></div><section id="metrics" class="metrics" aria-label="Study activity"></section>
-<div class="layout"><section class="panel"><h2>01 / Study library</h2><form id="source-form"><label>Source title<input name="title" maxlength="150" required placeholder="e.g. Cell biology"></label><label>Source notes<textarea name="text" maxlength="50000" required rows="6" placeholder="Paste an excerpt or your own notes"></textarea></label><button>Add source</button></form><div id="library"></div></section>
-<section class="panel"><h2>02 / Create recall cards</h2><form id="card-form"><label>Source<select name="sourceId" required></select></label><label>Question<textarea name="question" maxlength="1000" rows="2" required></textarea></label><label>Answer<textarea name="answer" maxlength="4000" rows="3" required></textarea></label><button>Create card</button></form><h3>Card collection</h3><div id="collection"></div></section>
-<section class="panel review"><h2>03 / Review queue</h2><p id="queue"></p><div id="review"></div></section></div><footer>Private to this browser, not encrypted. Clearing browser data removes your study workspace. Self-rated reviews measure activity, not verified mastery.</footer></main><script type="module" src="./src/app.mjs"></script></body></html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LearnFlow | Flashcards and spaced review</title>
+  <meta name="description" content="Write flashcards from your own notes, review them on a schedule and keep your study history in this browser. Free to use without an account.">
+  <link rel="canonical" href="https://learnflow.lknzmzd.com/">
+  <meta property="og:title" content="LearnFlow | Flashcards and spaced review">
+  <meta property="og:description" content="Build a study routine with your own notes and flashcards. No account needed.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://learnflow.lknzmzd.com/">
+  <link rel="icon" href="/assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/src/demo.mjs"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="wrap top">
+    <a class="brand" href="/"><img src="/assets/mark.svg" width="42" height="42" alt="">LearnFlow</a>
+    <nav aria-label="Main"><a href="#how">How it works</a><a href="/guide/">Study guide</a></nav>
+    <a class="btn dark" href="/study/">Open workspace <svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#open"/></svg></a>
+  </header>
+  <main id="main">
+    <div class="wrap hero">
+      <div class="intro">
+        <h1>Turn your notes<br>into <em>flashcards.<svg viewBox="0 0 330 25" preserveAspectRatio="none" aria-hidden="true"><path d="M4 18Q145-6 326 11Q155 7 3 24Z" fill="currentColor"/></svg></em></h1>
+        <p>Write questions from your notes, test your memory, and let LearnFlow schedule your next review.</p>
+        <div class="actions">
+          <a class="btn primary big" href="/study/">Start studying <svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#right"/></svg></a>
+          <a class="guide-link" href="/guide/"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#book"/></svg>Read the guide</a>
+        </div>
+        <p class="hint"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#lock"/></svg> Free, no sign-up. Saved in this browser.</p>
+      </div>
+      <section class="demo" aria-label="Sample flashcards" aria-roledescription="carousel">
+        <div class="pile">
+          <svg class="doodle" viewBox="0 0 64 69" fill="none" stroke="currentColor" stroke-width="3.8" stroke-linecap="round" aria-hidden="true">
+            <path d="m7 39 26 9M24 16l18 19M50 4l5 23"/>
+          </svg>
+          <svg class="twinkle" viewBox="0 0 70 82" fill="#ffe286" stroke="currentColor" stroke-linejoin="round" stroke-width="2.6" aria-hidden="true">
+            <path d="M40 1q2 27 25 31-23 4-25 31-2-27-25-31Q38 28 40 1Z"/><path d="M13 47q1 14 12 16-11 2-12 16Q12 65 1 63q11-2 12-16Z" fill="#b6a2fa"/>
+          </svg>
+          <div class="example">
+            <div class="card-top"><span class="subject"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#orbit"/></svg>Astronomy</span><span id="counter">01 / 04</span></div>
+            <div id="face" aria-live="polite" aria-atomic="true">
+              <svg class="space" viewBox="0 0 240 154" aria-hidden="true"><use id="picture" href="/assets/space.svg#saturn"/></svg>
+              <p id="prompt">Which planet is famous for its rings?</p>
+            </div>
+            <button type="button" class="btn flip" id="flip"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#flip"/></svg><span>Reveal answer</span></button>
+          </div>
+        </div>
+        <div class="pager">
+          <button type="button" class="circle" aria-label="Previous sample" id="prev"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#left"/></svg></button>
+          <div id="dots" aria-hidden="true"></div>
+          <button type="button" class="circle" aria-label="Next sample" id="next"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#right"/></svg></button>
+        </div>
+        <noscript>Enable JavaScript to try the sample cards.</noscript>
+      </section>
+    </div>
+    <section class="wrap how" id="how">
+      <h2>How it works</h2>
+      <ol class="steps">
+        <li><svg aria-hidden="true"><use href="/assets/steps.svg#notes"/></svg><div><h3>Save your notes</h3><p>Paste a passage and organize it by subject and topic.</p></div></li>
+        <li><svg aria-hidden="true"><use href="/assets/steps.svg#cards"/></svg><div><h3>Make flashcards</h3><p>Write a question and answer for each idea you want to recall.</p></div></li>
+        <li><svg aria-hidden="true"><use href="/assets/steps.svg#calendar"/></svg><div><h3>Review on schedule</h3><p>Rate each answer. The harder cards come back sooner.</p></div></li>
+      </ol>
+    </section>
+  </main>
+  <footer class="wrap foot"><span>LearnFlow by <a href="https://www.lknzmzd.com/">LKNZMZD</a></span><a href="/guide/#backups">Backups &amp; privacy</a><a href="https://github.com/lknzmzd/LKNZMZD-LEARNFLOW">GitHub <svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#open"/></svg></a></footer>
+</body>
+</html>
