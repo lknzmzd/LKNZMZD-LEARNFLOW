@@ -1,6 +1,6 @@
 {
   "name": "lknzmzd-learnflow",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -10,5 +10,10 @@
     "build": "node --test && node build.mjs",
     "test:browser": "node scripts/serve-tests.mjs"
   },
-  "engines": { "node": ">=20" }
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "dependencies": {
+    "pdfjs-dist": "5.6.205"
+  }
 }

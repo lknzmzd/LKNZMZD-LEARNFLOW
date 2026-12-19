@@ -22,7 +22,7 @@ The target address is **learnflow.lknzmzd.com**. The repository builds a static 
 | Environment variables and secrets | None required |
 | Automatic production deployments | Enabled |
 
-Select **Save and Deploy**. The build runs the Node tests and writes the public files into `dist/`. The build log should end with a count of the static files. The repository supplies a Node version file. The Node process stops when the build finishes.
+Select **Save and Deploy**. Cloudflare installs the pinned PDF.js dependency from the lockfile. The build runs the Node tests and writes the public files into `dist/`. The build log should end with a count of the static files. The repository supplies a Node version file. The Node process stops when the build finishes.
 
 Use the actual `*.pages.dev` URL shown in your project to check the homepage, **Open workspace** and **Study guide**. Use example data here. Your library on this temporary hostname is separate from the final domain.
 
@@ -43,6 +43,7 @@ Run these checks in a fresh browser profile with disposable notes. The restore c
 | `https://learnflow.lknzmzd.com/` | The astronomy example flips and both arrows work. |
 | `https://learnflow.lknzmzd.com/guide/` | Guide sections and links to the workspace work on direct load. |
 | `https://learnflow.lknzmzd.com/study/` | Create a source and a card. Reload and verify they remain. |
+| Import a PDF in **Library** | Verify extraction, preview a page, save it and create a referenced card. |
 | Select **Review** | Reveal an answer and rate it. Check the new due time in the library and the entry in **History**. |
 | Select **Backups** | Download a JSON file. Remove the disposable source, select the file and verify the preview counts before confirming. Reload and check the card and history. |
 | Open `/missing-page` and `/package.json` | Both return HTTP 404 with the LearnFlow error page. |
@@ -52,7 +53,7 @@ Run these checks in a fresh browser profile with disposable notes. The restore c
 
 The host, protocol, port and browser profile matter. For example, `127.0.0.1`, `localhost`, Pages preview addresses and the custom domain have independent storage.
 
-1. Open v0.2 at the same address where you studied before. For v0.1 local users, update the local code and keep the original browser, host and port.
+1. Open v0.3 at the same address where you studied before. For v0.1 local users, update the local code and keep the original browser, host and port.
 2. Open **Backups → Download backup**. Store the file somewhere private.
 3. Open the final HTTPS address and enter the workspace. If you already have data there, export it separately first.
 4. Under **Backups**, choose the file, check the counts, acknowledge the replacement and select **Replace workspace**. There is no automatic merge.
@@ -64,7 +65,7 @@ The host, protocol, port and browser profile matter. For example, `127.0.0.1`, `
 - **Blank workspace or failed scripts** — Check the production deployment includes `src/app.mjs`, and that the browser receives JavaScript, not a fallback HTML page. Do not add a blanket rewrite to `index.html`. Avoid custom cache rules that keep old HTML or scripts around.
 - **Domain pending or error 522** — Verify the hostname appears under this project's custom domains and that the DNS record targets the hostname displayed by this project.
 - **Missing notes** — Check the exact site address and profile before clearing anything. Use the original address to export. The hosting service has no copy of study data.
-- **Rollback** — For a deployment problem, open **Deployments**, choose a previous working production build and use its rollback action. Correct the Git branch before the next deployment. Rolling back site files cannot roll back browser data. v0.1 cannot read a v0.2 workspace.
+- **Rollback** — For a deployment problem, open **Deployments**, choose a previous working production build and use its rollback action. Correct the Git branch before the next deployment. Rolling back site files cannot roll back browser data. v0.1 and v0.2 cannot read a v0.3 workspace.
 
 ## Cloudflare references
 

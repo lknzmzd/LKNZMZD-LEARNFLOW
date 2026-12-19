@@ -21,7 +21,8 @@ test('build contains only public files, including real routes and Cloudflare hea
   assert.deepEqual(assets.sort(), [...files].sort());
   assert.ok(assets.every(name => !/(^\.|\.json$|\.md$|^test|^docs|^server|^scripts)/.test(name)));
   const headers = await readFile(join(dir,'_headers'),'utf8');
-  assert.match(headers,/connect-src 'none'/);
+  assert.match(headers,/connect-src 'self'/);
+  assert.match(headers,/worker-src 'self'/);
   assert.match(headers,/frame-ancestors 'none'/);
   assert.match(headers,/X-Content-Type-Options: nosniff/);
   for (const path of ['index.html','study/index.html','guide/index.html','404.html']) {

@@ -130,7 +130,7 @@ test('the v0.1 storage key and data survive lazy migration without fabricated se
   assert.equal(storage.value, raw);
   assert.deepEqual(readBackup(raw).state, ws.state);
   assert.equal(ws.state.sources[0].subject,'');
-  assert.equal(ws.state.version, 2);
+  assert.equal(ws.state.version, 3);
   assert.deepEqual(ws.state.cards, legacy.cards);
   assert.deepEqual(studySessions(ws.state), []);
   ws.save(reviewCard(ws.state,'c1','easy',now+DAY));
@@ -143,7 +143,7 @@ test('the v0.1 storage key and data survive lazy migration without fabricated se
 test('versioned backup preserves notes, emoji, HTML as text, reviews and due dates', () => {
   const state = editSource(reviewed(),'s1',{text:'Üçüncü ⚙️\n<script>text</script>'});
   const file = backup(state, now);
-  assert.equal(JSON.parse(file).version, 2);
+  assert.equal(JSON.parse(file).version, 3);
   assert.deepEqual(readBackup(file), { state, exportedAt:now });
   assert.deepEqual(readBackup(JSON.stringify(state)), { state, exportedAt:null });
 });
@@ -151,7 +151,7 @@ test('versioned backup preserves notes, emoji, HTML as text, reviews and due dat
 test('rejects malformed, oversized, foreign and unsupported backups', () => {
   const value = JSON.parse(backup(reviewed()));
   for (const raw of ['{', 'null', '[]', '{}', 'x'.repeat(MAX_BYTES+1),
-    JSON.stringify({ ...value, format:'unrelated' }), JSON.stringify({ ...value, version:3 }),
+    JSON.stringify({ ...value, format:'unrelated' }), JSON.stringify({ ...value, version:4 }),
     JSON.stringify({ ...value, exportedAt:'invalid' }), JSON.stringify({ ...value, extra:true }),
     JSON.stringify({ ...value, workspace:legacy })]) {
     assert.throws(() => readBackup(raw));

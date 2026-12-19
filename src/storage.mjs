@@ -8,7 +8,7 @@ const bytes = text => new TextEncoder().encode(text).length;
 
 export function backup(state, now = Date.now()) {
   if (!validState(state)) throw new Error('Cannot export an invalid workspace.');
-  const file = JSON.stringify({ format, version: 2, exportedAt: new Date(now).toISOString(), workspace: state });
+  const file = JSON.stringify({ format, version: 3, exportedAt: new Date(now).toISOString(), workspace: state });
   if (bytes(file) > MAX_BYTES) throw new Error('Backup exceeds the 16 MiB limit.');
   return file;
 }
@@ -18,8 +18,8 @@ export function readBackup(text) {
   let value;
   try { value = JSON.parse(text); }
   catch { throw new Error('Could not read JSON. Choose a LearnFlow backup.'); }
-  if (value?.format === format && value.version === 2 && Object.keys(value).length === 4 &&
-      value.workspace?.version === 2 && typeof value.exportedAt === 'string' &&
+  if (value?.format === format && [2,3].includes(value.version) && Object.keys(value).length === 4 &&
+      value.workspace?.version === value.version && typeof value.exportedAt === 'string' &&
       Number.isFinite(Date.parse(value.exportedAt))) {
     return { state: upgrade(value.workspace), exportedAt: Date.parse(value.exportedAt) };
   }

@@ -193,7 +193,7 @@ test('v0.1 migration, literal markup and another tab changing storage', async ()
   click('.manage button:nth-child(2)');
   input('dialog [name=subject]','New');
   await save();
-  assert(saved().version === 2 && saved().sources[0].text === 'Keep notes','Migration failed');
+  assert(saved().version === 3 && saved().sources[0].text === 'Keep notes','Migration failed');
   localStorage.removeItem(KEY);
   await waitFor(() => !query('#warning').hidden,'stale tab notice');
   assert(query('#library').inert,'Stale tab remains editable');
@@ -230,6 +230,45 @@ test('Phone, tablet and desktop layouts at seven widths', async () => {
     await navigate('history');
     fit('History');
   }
+});
+
+test('PDF and Markdown import, preview correction, suggestions and cited review', async () => {
+  const {examplePdf} = await import('/pdf-fixture.mjs');
+  await visit('/study/',390);
+  click('#import-document');
+  function choose(name, body) {
+    const transfer = new DataTransfer();
+    transfer.items.add(new File([body],name));
+    const input = query('#document-file'); input.files=transfer.files;
+    input.dispatchEvent(new Event('change',{bubbles:true}));
+  }
+  choose('physics.pdf',examplePdf());
+  await waitFor(()=>!query('#import-preview').hidden || !!query('#error').textContent,'PDF extraction');
+  assert(!query('#error').textContent, query('#error').textContent);
+  text('#extract-status','Extraction ready');
+  input('#import-page','1');
+  assert(query('#import-text').value.includes('Inertia:'),'Wrong PDF page');
+  input('#import-text','Inertia: resistance to a change in motion.');
+  await save('#save-document');
+  assert(saved().documents[0].pages.length===2,'PDF page count lost');
+  click('.manage button:nth-child(5)');
+  text('.suggestion','Page 1');
+  query('.suggestion:nth-of-type(2) button').click();
+  assert(query('dialog [name=page]').value==='2','Suggestion reference missing');
+  await save();
+  assert(saved().references[0].page===2,'Saved reference missing');
+  await navigate('review');
+  click('#queue button');
+  text('.citation','Page 2');
+  await navigate('library');
+  click('#import-document');
+  choose('lecture.md','**Velocity**: speed in a given direction.');
+  await waitFor(()=>!query('#import-preview').hidden,'Markdown preview');
+  await save('#save-document');
+  assert(saved().documents.length===2,'Markdown missing');
+  input('[name=kind]','pdf');
+  text('#result-count','1 source');
+  fit('Imported document library');
 });
 
 for (const {name, fn} of tests) {

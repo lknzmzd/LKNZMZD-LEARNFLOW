@@ -12,11 +12,22 @@ LearnFlow helps independent learners turn a set of notes into a daily recall rou
 - **Portability** — Versioned JSON backups include sources, cards, schedules and session events. A validated preview and explicit confirmation precede replacement. The app preserves v0.1 totals without inventing timestamps.
 - **Public site** — The [Cloudflare Pages guide](CLOUDFLARE.md) covers hosting. The learner guide is part of the deployable site at `/guide/`.
 
+## v0.3.0 · Document intelligence
+
+- PDF.js runs in a same-origin worker and loads its bundled font and character mapping assets. No remote AI or file upload.
+- PDF, TXT and Markdown share an import preview. Editable extracted text retains the original PDF page numbering, including blank pages. The accepted pages are kept separately from editable study notes. A text file has one excerpt reference.
+- Source type filtering and full-text search cover imported content. Duplicate detection compares normalized extracted page text.
+- A card may link to a readable document page. References follow card edits, are cleared when moving between sources and disappear with deleted cards or sources.
+- Definition-pattern suggestions propose questions from explicit definitions and retain a page and excerpt for learner inspection. Cards require explicit save.
+- v3 backups preserve accepted page text and references. v2 schedules and review history migrate lazily. Original file bytes are never stored.
+
+Limits: 20 MiB file, 100 PDF pages, 50,000 extracted characters, browser storage quota. No OCR, original PDF rendering, password support or layout reconstruction. PDF extraction is bounded and cancellable. Long or complex documents may require splitting or correction.
+
 ## Scheduling and storage
 
 A new card is immediately due. Again retries after 10 minutes and resets the day interval. Hard, Good and Easy multiply the previous day interval by 1.2, 2 and 3, with minimums of 1, 1 and 3 days. Results round up and stop at 365 days. This is a fixed scheduling heuristic. The review count measures practice activity and cannot establish mastery.
 
-The browser key remains `lknzmzd.learnflow.v1`. Its value changes to schema 2 after a successful save. The backup envelope has format `learnflow-backup`, version 2, an ISO export time and a workspace. The importer also accepts valid raw v1 and v2 workspaces. Validation checks field types, limits, IDs, links and review data. Saving checks the last-read snapshot and uses a browser lock when available. A failed storage write leaves the previous in-memory state intact.
+The browser key remains `lknzmzd.learnflow.v1`. Its value changes to schema 3 after a successful save. The backup envelope has format `learnflow-backup`, version 3, an ISO export time and a workspace. The importer also accepts valid raw v1, v2 and v3 workspaces and v2/v3 backup envelopes. Validation checks field types, limits, IDs, links and review data. Saving checks the last-read snapshot and uses a browser lock when available. A failed storage write leaves the previous in-memory state intact.
 
 The free core works without accounts or external services. Browser storage and JSON files are unencrypted. The app works with one local library per origin and browser profile. A backup can move that library between devices. It cannot synchronize simultaneous edits.
 
@@ -24,4 +35,4 @@ The free core works without accounts or external services. Browser storage and J
 
 Observe ten learners adding a source, making cards, returning to the due queue, and restoring a backup. Ask what they remembered after a week. Keep commercial pricing as a hypothesis until learners demonstrate willingness to pay.
 
-The next proposed milestone is text and PDF ingestion with an extraction preview, page references and correction before saving. Later work could generate candidate questions grounded in exact passages, subject to opt-in transmission and learner review. Keep provider keys server-side and treat document text as untrusted input. AI generation, accounts, subscriptions and cloud sync are outside this release.
+The next proposed milestone could generate candidate questions grounded in exact passages, subject to opt-in transmission and learner review. Keep provider keys server-side and treat document text as untrusted input. AI generation, accounts, subscriptions and cloud sync are outside this release.

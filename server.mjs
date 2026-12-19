@@ -2,7 +2,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { join, extname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { files, root } from './build.mjs';
+import { files, root, sourcePath } from './build.mjs';
 
 const types = {
   '.html': 'text/html', '.css': 'text/css', '.svg': 'image/svg+xml',
@@ -30,8 +30,8 @@ export async function localServer(directory = root, assets = files) {
       const name = path.slice(1) + (path.endsWith('/') ? 'index.html' : '');
       const ok = path.startsWith('/') && assets.includes(name) && name !== '_headers';
       const asset = ok ? name : '404.html';
-      const data = await readFile(join(directory, asset));
-      res.writeHead(ok ? 200 : 404, { ...headers, 'Content-Type': types[extname(asset)] + '; charset=utf-8' });
+      const data = await readFile(directory === root ? sourcePath(asset) : join(directory, asset));
+      res.writeHead(ok ? 200 : 404, { ...headers, 'Content-Type': (types[extname(asset)] || 'application/octet-stream') + '; charset=utf-8' });
       res.end(req.method === 'HEAD' ? undefined : data);
     } catch {
       res.writeHead(500).end('Could not serve this file.');

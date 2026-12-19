@@ -1,9 +1,10 @@
+import { validDocument, duplicateDocument } from './documents.mjs';
 export const RATINGS = ['again', 'hard', 'good', 'easy'];
 export const DAY = 86_400_000;
 export const SESSION_GAP = 30 * 60_000;
 
 export function newState() {
-  return { version: 2, sources: [], cards: [], history: [] };
+  return { version: 3, sources: [], cards: [], history: [], documents: [], references: [] };
 }
 
 const hasText = (value, limit) => typeof value === 'string' && value.length <= limit && !!value.trim();
@@ -71,18 +72,20 @@ export function addCard(state, fields) {
   if (!isTime(fields.now)) throw new Error('Invalid creation date.');
   const card = { id: fields.id, ...cardFields(state, fields),
     due: fields.now, interval: 0, reviews: 0, lastRating: null };
-  return { ...state, cards: [...state.cards, card] };
+  return withReference({ ...state, cards: [...state.cards, card] }, card, fields.page);
 }
 
 export function editCard(state, id, fields) {
   const old = find(state.cards, id);
   const changes = cardFields(state, { ...old, ...fields });
-  return { ...state, cards: state.cards.map(c => c === old ? { ...c, ...changes } : c) };
+  const card = { ...old, ...changes };
+  const page = fields.page === undefined && old.sourceId === card.sourceId ? state.references.find(r => r.cardId === id)?.page : fields.page;
+  return withReference({ ...state, cards: state.cards.map(c => c === old ? card : c) }, card, page);
 }
 
 function withoutCards(state, ids) {
   return { ...state, cards: state.cards.filter(c => !ids.has(c.id)),
-    history: state.history.filter(entry => !ids.has(entry.cardId)) };
+    history: state.history.filter(entry => !ids.has(entry.cardId)), references: state.references.filter(r => !ids.has(r.cardId)) };
 }
 
 export function deleteCard(state, id) {
@@ -93,7 +96,27 @@ export function deleteCard(state, id) {
 export function deleteSource(state, id) {
   find(state.sources, id);
   const ids = new Set(state.cards.filter(c => c.sourceId === id).map(c => c.id));
-  return { ...withoutCards(state, ids), sources: state.sources.filter(s => s.id !== id) };
+  return { ...withoutCards(state, ids), sources: state.sources.filter(s => s.id !== id), documents: state.documents.filter(d => d.sourceId !== id) };
+}
+
+export function importDocument(state, fields, draft) {
+  const document = { ...draft, sourceId: fields.id };
+  if (!validDocument(document)) throw new Error('Invalid document.');
+  if (duplicateDocument(state.documents, document)) throw new Error('This extracted document is already in your library.');
+  const text = document.pages.join('\n\n').trim();
+  // Keep the full page text independently. Source notes display a bounded editable copy.
+  const next = addSource(state, { ...fields, text: text.slice(0,50000) });
+  return { ...next, documents: [...state.documents, document] };
+}
+
+function withReference(state, card, page) {
+  const references = state.references.filter(r => r.cardId !== card.id);
+  if (page !== undefined && page !== null && page !== '') {
+    const doc = state.documents.find(d => d.sourceId === card.sourceId);
+    if (!doc || !Number.isInteger(page) || page < 1 || page > doc.pages.length || !doc.pages[page-1].trim()) throw new Error('Choose a readable document page.');
+    references.push({ cardId: card.id, page });
+  }
+  return { ...state, references };
 }
 
 export function dueCards(state, now) {
@@ -131,7 +154,7 @@ export function metrics(state, now) {
 }
 
 // A source match includes its cards. A card-only match includes just the matching cards.
-export function searchLibrary(state, { query = '', subject = '', topic = '', status = '' }, now) {
+export function searchLibrary(state, { query = '', subject = '', topic = '', status = '', kind = '' }, now) {
   const term = fold(query.trim());
   const bySource = new Map();
   for (const card of state.cards) {
@@ -142,7 +165,9 @@ export function searchLibrary(state, { query = '', subject = '', topic = '', sta
   for (const source of state.sources) {
     if ((subject && source.subject !== subject) || (topic && source.topic !== topic)) continue;
     const all = bySource.get(source.id) ?? [];
-    const sourceMatch = !term || [source.title, source.text, source.subject, source.topic]
+    const document = state.documents.find(d => d.sourceId === source.id);
+    if (kind && (document?.kind ?? 'notes') !== kind) continue;
+    const sourceMatch = !term || [source.title, source.text, source.subject, source.topic, document?.filename ?? '', ...(document?.pages ?? [])]
       .some(value => fold(value).includes(term));
     const cards = all.filter(card => {
       if (status === 'due' && card.due > now) return false;
@@ -171,7 +196,8 @@ export function studySessions(state) {
 
 // Reject unknown fields and malformed relationships before data reaches storage or the UI.
 export function validState(state) {
-  if (!shape(state, ['version','sources','cards','history']) || state.version !== 2 ||
+  if (!shape(state, ['version','sources','cards','history','documents','references']) || state.version !== 3 ||
+      !Array.isArray(state.documents) || !Array.isArray(state.references) ||
       !Array.isArray(state.sources) || !Array.isArray(state.cards) || !Array.isArray(state.history)) return false;
   const ids = new Set();
   for (const s of state.sources) {
@@ -204,6 +230,18 @@ export function validState(state) {
   for (const { card, last } of cards.values()) {
     if (last && (last.rating !== card.lastRating || last.at + (card.interval * DAY || 600_000) !== card.due)) return false;
   }
+  const docs = new Map();
+  for (const d of state.documents) {
+    if (!validDocument(d) || !ids.has(d.sourceId) || docs.has(d.sourceId)) return false;
+    docs.set(d.sourceId,d);
+  }
+  const refs = new Set();
+  for (const r of state.references) {
+    if (!shape(r,['cardId','page']) || refs.has(r.cardId)) return false;
+    const doc = docs.get(cards.get(r.cardId)?.card.sourceId);
+    if (!doc || !Number.isInteger(r.page) || r.page < 1 || r.page > doc.pages.length || !doc.pages[r.page-1].trim()) return false;
+    refs.add(r.cardId);
+  }
   return true;
 }
 
@@ -214,6 +252,7 @@ export function upgrade(value) {
     state = { version: 2, sources: value.sources.map(s => ({ ...s, subject: '', topic: '' })),
       cards: value.cards, history: [] };
   }
+  if (state?.version === 2 && shape(state, ['version','sources','cards','history'])) state = { ...state, version: 3, documents: [], references: [] };
   if (!validState(state)) throw new Error('Unsupported or damaged LearnFlow workspace.');
   return state;
 }

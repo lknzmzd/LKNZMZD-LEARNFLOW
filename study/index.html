@@ -32,7 +32,7 @@
     <section id="library" hidden aria-labelledby="library-title">
       <div class="heading">
         <h1 id="library-title" tabindex="-1">Study library</h1>
-        <button class="btn primary" id="new-source"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#plus"/></svg>Add source</button>
+        <div class="import-actions"><button class="btn outline" id="import-document">Import document</button><button class="btn primary" id="new-source"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#plus"/></svg>Add source</button></div>
       </div>
       <div id="summary" class="summary"></div>
       <form class="filters" id="filters" role="search" hidden>
@@ -44,6 +44,7 @@
         <select name="status" aria-label="Filter cards by schedule">
           <option value="">All cards</option><option value="due">Due now</option><option value="scheduled">Scheduled</option>
         </select>
+        <select name="kind" aria-label="Filter by source type"><option value="">All sources</option><option value="pdf">PDF</option><option value="text">Text</option><option value="markdown">Markdown</option><option value="notes">Notes</option></select>
         <button class="subtle" id="clear" type="button">Clear</button>
       </form>
       <p id="result-count" class="sub" role="status"></p>
@@ -60,7 +61,7 @@
     </section>
     <div role="status" id="notice"></div>
   </main>
-  <footer class="wrap foot"><span>LearnFlow · v0.2.0</span><a href="/guide/#backups"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#lock"/></svg>Saved in this browser · Back up your work</a></footer>
+  <footer class="wrap foot"><span>LearnFlow · v0.3.0</span><a href="/guide/#backups"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#lock"/></svg>Saved in this browser · Back up your work</a></footer>
   <dialog id="modal" aria-labelledby="modal-heading">
     <div class="heading"><h2 id="modal-heading"></h2><button class="circle" id="close" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#close"/></svg></button></div>
     <div id="body"></div>
@@ -82,6 +83,7 @@
     <form>
       <label>Source<select name="sourceId" required></select></label>
       <details class="notes"><summary>View source notes</summary><p class="written"></p></details>
+      <label id="page-label" hidden>Document reference<select name="page"></select></label>
       <label>Question<textarea name="question" maxlength="1000" required rows="3" placeholder="What do you want to recall?" autofocus></textarea></label>
       <label>Answer<textarea name="answer" maxlength="4000" required rows="4" placeholder="Write the answer in your own words"></textarea></label>
       <p class="sub" id="preserved" hidden>Editing keeps this card’s schedule and review history.</p>
@@ -102,6 +104,22 @@
         <button class="btn danger" id="restore" disabled>Replace workspace</button>
       </div>
     </div>
+  </template>
+  <template id="import-editor">
+    <form>
+      <label>Document<input type="file" id="document-file" accept=".pdf,.txt,.md,.markdown" required></label>
+      <p class="sub">PDF, UTF-8 TXT or Markdown · Up to 20 MiB, 100 PDF pages and 50,000 extracted characters. Text extraction runs in this browser.</p>
+      <p id="extract-status" role="status"></p>
+      <div id="import-preview" hidden>
+        <label>Source title<input name="title" maxlength="150" required></label>
+        <div class="pair"><label>Subject<input name="subject" maxlength="80"></label><label>Topic<input name="topic" maxlength="80"></label></div>
+        <p class="sub">Check the extracted text. Correct this page before saving. Blank pages remain in the page numbering.</p>
+        <label>Preview page<select id="import-page"></select></label>
+        <label>Extracted text<textarea id="import-text" rows="8" maxlength="50000"></textarea></label>
+        <p id="import-count" class="sub"></p>
+      </div>
+      <div class="end"><button type="button" class="btn outline cancel">Cancel</button><button type="submit" class="btn primary" id="save-document" disabled>Save document</button></div>
+    </form>
   </template>
 </body>
 </html>

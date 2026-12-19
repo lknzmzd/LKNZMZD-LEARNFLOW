@@ -1,8 +1,9 @@
 import {
-  addSource, editSource, deleteSource, addCard, editCard, deleteCard, searchLibrary,
+  importDocument, addSource, editSource, deleteSource, addCard, editCard, deleteCard, searchLibrary,
   metrics, dueCards, schedule, reviewCard, studySessions, RATINGS
 } from './core.mjs';
 import { KEY, MAX_BYTES, openWorkspace, backup, readBackup } from './storage.mjs';
+import { extractFile, pageLabel, suggestions, MAX_TEXT } from './documents.mjs';
 import { examples } from './samples.mjs';
 import { $, count, titleCase, displayDate, element as el, button, tool, link, empty, options } from './ui.mjs';
 
@@ -84,7 +85,7 @@ function dialog(title, content) {
   $('error').textContent = '';
   const cancel = $('body').querySelector('.cancel');
   if (cancel) cancel.onclick = () => modal.close();
-  modal.showModal();
+  if (!modal.open) modal.showModal();
   modal.scrollTop = 0;
 }
 
@@ -103,7 +104,7 @@ function sourceEditor(source) {
   dialog(source ? 'Edit source' : 'Add source', form);
 }
 
-function cardEditor(source, card) {
+function cardEditor(source, card, draft) {
   const form = $('card-editor').content.firstElementChild.cloneNode(true);
   const input = form.elements.sourceId;
   store.state.sources.forEach((s, i) => {
@@ -111,10 +112,27 @@ function cardEditor(source, card) {
     input.add(new Option((i + 1) + '. ' + name, s.id));
   });
   input.value = source.id;
+  const page = form.elements.page;
+  function showExcerpt() {
+    const doc = documentFor(input.value);
+    form.querySelector('.written').textContent = page.value && doc ? doc.pages[Number(page.value)-1] : store.state.sources.find(s => s.id === input.value).text;
+  }
   input.onchange = () => {
-    form.querySelector('.written').textContent = store.state.sources.find(s => s.id === input.value).text;
+    const doc = documentFor(input.value);
+    form.querySelector('#page-label').hidden = !doc;
+    page.replaceChildren(new Option('Source notes (no page)', ''));
+    doc?.pages.forEach((value,i) => { if (value.trim()) page.add(new Option(pageLabel(doc,i+1),String(i+1))); });
+    showExcerpt();
   };
+  page.onchange = showExcerpt;
   input.onchange();
+  page.value = String(draft?.page ?? store.state.references.find(r => r.cardId === card?.id)?.page ?? '');
+  showExcerpt();
+  if (draft) {
+    form.elements.question.value = draft.question;
+    form.elements.answer.value = draft.answer;
+    form.querySelector('details').open = true;
+  }
   if (card) {
     form.elements.question.value = card.question;
     form.elements.answer.value = card.answer;
@@ -123,11 +141,103 @@ function cardEditor(source, card) {
   form.onsubmit = event => {
     event.preventDefault();
     const fields = Object.fromEntries(new FormData(form));
+    fields.page = fields.page ? Number(fields.page) : null;
     commit(state => card ? editCard(state, card.id, fields) :
       addCard(state, { id: crypto.randomUUID(), ...fields, now: Date.now() }),
     'Card saved.', () => showSource(fields.sourceId));
   };
   dialog(card ? 'Edit card' : 'Add card', form);
+}
+
+function documentFor(id) { return store.state.documents.find(d => d.sourceId === id); }
+
+function referenceDetails(card) {
+  const ref = store.state.references.find(r => r.cardId === card.id);
+  const doc = documentFor(card.sourceId);
+  if (!ref || !doc) return null;
+  return el('details','notes citation',el('summary','',doc.filename + ' · ' + pageLabel(doc,ref.page)),
+    el('p','written',doc.pages[ref.page-1]));
+}
+
+function importEditor() {
+  const form = $('import-editor').content.firstElementChild.cloneNode(true);
+  dialog('Import document', form);
+  const file = form.querySelector('#document-file');
+  const status = form.querySelector('#extract-status');
+  const preview = form.querySelector('#import-preview');
+  const select = form.querySelector('#import-page');
+  const editor = form.querySelector('#import-text');
+  const save = form.querySelector('#save-document');
+  let draft, index = 0, controller;
+  const active = () => modal.open && form.isConnected;
+  modal.addEventListener('close', () => controller?.abort(), {once:true});
+  function countText() {
+    if (!draft) return;
+    const size = draft.pages.reduce((n,p) => n+p.length,0);
+    form.querySelector('#import-count').textContent = size.toLocaleString() + ' / ' + MAX_TEXT.toLocaleString() + ' characters · ' + draft.pages.filter(p => !p.trim()).length + ' blank pages';
+    save.disabled = size > MAX_TEXT || !draft.pages.some(p => p.trim());
+  }
+  editor.oninput = () => { draft.pages[index] = editor.value; countText(); };
+  select.onchange = () => { draft.pages[index] = editor.value; index = Number(select.value); editor.value = draft.pages[index]; countText(); };
+  file.onchange = async () => {
+    controller?.abort();
+    const current = new AbortController();
+    controller = current;
+    draft = null; preview.hidden = true; save.disabled = true; message('');
+    if (!file.files[0]) { status.textContent = ''; return; }
+    status.textContent = 'Extracting text…';
+    try {
+      const result = await extractFile(file.files[0], {signal:current.signal,progress:(n,total) => {
+        if (active() && controller === current) status.textContent = 'Extracted ' + n + ' of ' + total + ' pages';
+      }});
+      if (!active() || controller !== current) return;
+      draft = result; index = 0;
+      form.elements.title.value = result.filename.replace(/\.[^.]+$/, '').slice(0,150) || 'Imported document';
+      select.replaceChildren(...draft.pages.map((_,i) => new Option(pageLabel(draft,i+1),String(i))));
+      editor.value = draft.pages[0]; preview.hidden = false; countText();
+      status.textContent = 'Extraction ready. Review the text before saving.';
+    } catch (error) {
+      if (!active() || controller !== current) return;
+      status.textContent = '';
+      message(error.name === 'PasswordException' ? 'Password-protected PDF. Unlock a copy before importing.' : error.message, true);
+    }
+  };
+  form.onsubmit = event => {
+    event.preventDefault();
+    if (!draft || save.disabled) return;
+    draft.pages[index] = editor.value;
+    const id = crypto.randomUUID();
+    const fields = Object.fromEntries(new FormData(form));
+    commit(state => importDocument(state,{...fields,id},draft),'Document imported.',() => showSource(id));
+  };
+}
+
+function documentViewer(source) {
+  const doc = documentFor(source.id);
+  const select = el('select','');
+  select.setAttribute('aria-label','Document page');
+  doc.pages.forEach((_,i) => select.add(new Option(pageLabel(doc,i+1),String(i))));
+  const passage = el('p','written doc-passage');
+  const create = button('Create card from this page','btn primary',() => cardEditor(source,null,{page:Number(select.value)+1,question:'',answer:''}));
+  select.onchange = () => {
+    passage.textContent = doc.pages[Number(select.value)] || 'No extracted text on this page.';
+    create.disabled = !doc.pages[Number(select.value)].trim();
+  };
+  select.onchange();
+  dialog('Document preview',el('div','document-panel',el('p','sub',doc.filename),select,passage,create));
+}
+
+function suggestionDialog(source) {
+  const doc = documentFor(source.id);
+  const items = suggestions(doc,store.state.cards.filter(c => c.sourceId === source.id));
+  const content = el('div','document-panel',el('p','sub','Local definition-based drafts. Check the original passage, edit the card and save only if useful.'));
+  if (!items.length) content.append(el('p','','No new definition patterns found. Create a card from the document preview.'));
+  for (const item of items) {
+    const use = button('Edit & save card','btn outline',() => cardEditor(source,null,item));
+    content.append(el('div','suggestion',el('p','tags',pageLabel(doc,item.page)),el('strong','written',item.question),
+      el('p','written',item.answer),el('details','notes',el('summary','','Original passage'),el('p','written',item.excerpt)),use));
+  }
+  dialog('Suggested flashcards',content);
 }
 
 function confirmDelete(source, card) {
@@ -232,7 +342,7 @@ function showSource(id) {
 }
 
 function clearFilters() {
-  for (const field of ['query', 'subject', 'topic', 'status']) filters.elements[field].value = '';
+  for (const field of ['query', 'subject', 'topic', 'status', 'kind']) filters.elements[field].value = '';
 }
 
 function updateFilters() {
@@ -247,6 +357,8 @@ function cardRow(source, card, now) {
     el('summary', 'written', card.question),
     el('p', 'written', card.answer),
     el('p', 'sub', count(card.reviews, 'review') + ' · Next review ' + displayDate(card.due)));
+  const ref = referenceDetails(card);
+  if (ref) details.append(ref);
   const due = card.due <= now;
   const badge = el('span', due ? 'badge due' : 'badge', due ? 'Due now' : 'Scheduled');
   return el('div', 'row', details, badge,
@@ -267,6 +379,11 @@ function sourceGroup({source, cards, total}, now, filtered) {
     button('Edit source', 'subtle', () => sourceEditor(source), 'edit'),
     button('Delete source', 'subtle remove', () => confirmDelete(source), 'trash'));
   const notes = el('details', 'notes', el('summary', '', 'View source notes'), el('p', 'written', source.text));
+  const doc = documentFor(source.id);
+  if (doc) {
+    info.prepend(el('span','sub', doc.kind.toUpperCase() + ' · ' + count(doc.pages.length,doc.kind === 'pdf' ? 'page' : 'excerpt')));
+    actions.append(button('View document','subtle',() => documentViewer(source)),button('Suggest cards','subtle',() => suggestionDialog(source)));
+  }
   const list = el('div', 'card-list');
   function populate() {
     if (details.open && !list.childElementCount) {
@@ -359,6 +476,8 @@ function renderReview(now) {
     answer.tabIndex = -1;
     root.append(answer, el('details','notes',el('summary','','View source notes'),el('p','written',source.text)),
       el('p','sub','How well did you remember?'));
+    const ref = referenceDetails(card);
+    if (ref) root.append(ref);
     const controls = el('div','ratings');
     for (const rating of RATINGS) {
       const interval = schedule(card.interval, rating);
@@ -440,6 +559,7 @@ modal.addEventListener('close', () => {
   if (!modal.open) $('body').replaceChildren();
 });
 $('backup').onclick = backups;
+$('import-document').onclick = importEditor;
 $('new-source').onclick = () => sourceEditor();
 $('clear').onclick = resetSearch;
 filters.onsubmit = e => e.preventDefault();

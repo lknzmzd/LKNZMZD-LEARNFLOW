@@ -9,7 +9,7 @@ import { KEY } from '../src/storage.mjs';
 // Build a separate test copy. Give it a unique storage key and allow same-origin test frames.
 // The public output, user workspace, and production headers are never modified.
 const dir = await mkdtemp(join(tmpdir(), 'learnflow-test-'));
-const tests = ['browser-tests.html', 'browser-tests.mjs'];
+const tests = ['browser-tests.html', 'browser-tests.mjs', 'pdf-fixture.mjs'];
 const portArg = process.argv.indexOf('--port');
 const port = Number(portArg > -1 ? process.argv[portArg+1] : process.env.PORT || 4174);
 

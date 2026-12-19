@@ -1,6 +1,6 @@
 # LKNZMZD LearnFlow
 
-**v0.2.0** · Write flashcards from your own notes and practice the cards due for review. The site runs in the browser with no account, backend or external runtime dependencies.
+**v0.3.0** · Import PDF, TXT and Markdown or write flashcards from your own notes and practice the cards due for review. The site runs in the browser with no account or backend. PDF.js is bundled from a pinned dependency at build time.
 
 **[Set up Cloudflare Pages for learnflow.lknzmzd.com](docs/CLOUDFLARE.md)** · [Product notes](docs/PRODUCT.md) · [Study guide source](guide/index.html)
 
@@ -9,7 +9,7 @@
 | Path | What you can do |
 | --- | --- |
 | `/` | Try four astronomy flashcards without writing to your library. |
-| `/study/` | Organize notes by subject and topic. Create, edit, move, search, filter and delete cards. |
+| `/study/` | Import documents, preview pages, suggest cards and organize notes by subject and topic. Create, edit, move, search, filter and delete cards. |
 | `/study/#review` | Recall each answer, check the source, then choose a rating and see when the card returns. |
 | `/study/#history` | Inspect recent sessions, rating counts and the cards reviewed. |
 | `/guide/` | Learn the workflow, scheduling rules and backup procedure. |
@@ -24,7 +24,7 @@ The intended production address is `https://learnflow.lknzmzd.com`. This reposit
 
 ## Run or test locally
 
-Use Node.js 20 or newer. The Pages build selects Node 22 through `.node-version`. There are no packages to install.
+Use Node.js 22.13 or newer. The Pages build selects Node 22 through `.node-version`. Run `npm ci` once locally to install the pinned PDF.js dependency. Cloudflare installs from the same lockfile.
 
 | Command | Result |
 | --- | --- |
@@ -39,9 +39,15 @@ The browser suite uses a temporary copy of the build, a fresh test storage key a
 
 Study data lives in local storage, scoped to one browser profile and site address. There is no cross-device synchronization. **Backups → Download backup** exports a plain-text JSON file. Keep it private and outside Git. To import, select that file under **Backups**, check the counts, confirm replacement and select **Replace workspace**. Save a copy of the current destination first. Restore replaces the whole workspace.
 
-- v0.1 data is read from the original key on the same origin. The first successful edit writes schema v2. Counts and due dates are retained. Individual v0.1 session times were never recorded.
-- When moving from local development to the custom domain, open v0.2 at your original address first and export a backup there.
+- v0.1 data is read from the original key on the same origin. The first successful edit writes schema v3. Counts and due dates are retained. Individual v0.1 session times were never recorded.
+- When moving from local development to the custom domain, open v0.3 at your original address first and export a backup there.
 - Deletion removes the selected material and related history. Clearing browser data also removes the workspace. There is no server copy to recover it from.
 - Local storage and backups are unencrypted. Use one editing tab and avoid sensitive information. Device quotas may be lower than the 16 MiB import limit.
 
-This release accepts manually entered text and learner-authored cards. There is no PDF ingestion, AI generation, or cloud account system.
+## Document import
+
+Select **Import document** in the library. Choose a PDF with selectable text, UTF-8 TXT or Markdown file, verify and optionally correct each extracted page, then save. Files are limited to 20 MiB, 100 PDF pages and 50,000 extracted characters. The original file is not retained. Scans without text need OCR beforehand; password-protected PDFs must be unlocked before import. Complex layouts may extract in an unexpected order.
+
+Open **View document** to check extracted pages. **Suggest cards** offers definition-based drafts, using the original passage and page number. Edit a draft before saving. Manual cards can also select a page. Card moves clear the old page association. Exact normalized page content duplicates are rejected, but visually identical PDFs with different extracted text may not be recognized.
+
+Backups include the extracted pages and card references. v0.2 backups and workspaces migrate without changing schedules or review events. No AI provider is connected. Suggestions are deterministic English definition patterns and may miss or misidentify concepts. There is no OCR, graphical PDF viewer or cloud account system.
