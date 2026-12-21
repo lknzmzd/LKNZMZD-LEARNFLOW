@@ -1,6 +1,6 @@
 # LKNZMZD LearnFlow
 
-**v0.3.0** · Import PDF, TXT and Markdown or write flashcards from your own notes and practice the cards due for review. The site runs in the browser with no account or backend. PDF.js is bundled from a pinned dependency at build time.
+**v0.4.0** · Import PDF, TXT and Markdown or write flashcards from your own notes and practice the cards due for review. The site runs in the browser with no account or backend. PDF.js is bundled from a pinned dependency at build time.
 
 **[Set up Cloudflare Pages for learnflow.lknzmzd.com](docs/CLOUDFLARE.md)** · [Product notes](docs/PRODUCT.md) · [Study guide source](guide/index.html)
 
@@ -11,7 +11,7 @@
 | `/` | Try four astronomy flashcards without writing to your library. |
 | `/study/` | Import documents, preview pages, suggest cards and organize notes by subject and topic. Create, edit, move, search, filter and delete cards. |
 | `/study/#review` | Recall each answer, check the source, then choose a rating and see when the card returns. |
-| `/study/#history` | Inspect recent sessions, rating counts and the cards reviewed. |
+| `/study/#quiz` | Practice written recall and multiple-choice questions derived from existing flashcards; inspect source evidence and prioritized knowledge gaps. |\n| `/study/#history` | Inspect recent sessions, rating counts and the cards reviewed. |
 | `/guide/` | Learn the workflow, scheduling rules and backup procedure. |
 
 On first use, select **Add source** or **Try 4 example cards**. The second action adds an editable example collection to an empty workspace. The homepage demo is separate.
@@ -51,3 +51,9 @@ Select **Import document** in the library. Choose a PDF with selectable text, UT
 Open **View document** to check extracted pages. **Suggest cards** offers definition-based drafts, using the original passage and page number. Edit a draft before saving. Manual cards can also select a page. Card moves clear the old page association. Exact normalized page content duplicates are rejected, but visually identical PDFs with different extracted text may not be recognized.
 
 Backups include the extracted pages and card references. v0.2 backups and workspaces migrate without changing schedules or review events. No AI provider is connected. Suggestions are deterministic English definition patterns and may miss or misidentify concepts. There is no OCR, graphical PDF viewer or cloud account system.
+
+## v0.4 offline assessment
+
+Open **Practice quiz** to test your existing cards. Written answers receive a transparent token-overlap estimate, not semantic AI grading; compare the expected answer and source evidence yourself. Multiple-choice options use other cards' answers and are available only when at least two distinct distractors exist. The knowledge-gap list prioritizes forgotten, difficult, unreviewed and due cards. Quiz sessions are ephemeral and do **not** modify review history or scheduling. The v0.3 workspace schema remains unchanged, so previous backups continue to work.
+
+**AI limitation:** No model, remote AI provider, API key, automatic semantic grading, or document-grounded generative tutor is integrated. Adding one requires an explicit provider architecture and secure credential handling; never put a shared provider secret in Cloudflare Pages client-side JavaScript.
