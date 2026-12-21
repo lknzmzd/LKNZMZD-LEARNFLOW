@@ -5,11 +5,13 @@ import {
 import { KEY, MAX_BYTES, openWorkspace, backup, readBackup } from './storage.mjs';
 import { extractFile, pageLabel, suggestions, MAX_TEXT } from './documents.mjs';
 import { examples } from './samples.mjs';
+import { questionBank, choicesFor, scoreAnswer, knowledgeGaps } from './assessment.mjs';
 import { $, count, titleCase, displayDate, element as el, button, tool, link, empty, options } from './ui.mjs';
 
 const filters = $('filters');
 const modal = $('modal');
-const routes = ['library', 'review', 'history'];
+const routes = ['library', 'review', 'quiz', 'history'];
+let quizSession = null;
 let store;
 let blocked = false;
 let saving = false;
@@ -495,6 +497,64 @@ function renderReview(now) {
   target.replaceChildren(root);
 }
 
+
+function startQuiz() {
+  const bank=questionBank(store.state);
+  if (!bank.length) { message('Add flashcards before starting a quiz.',true); return; }
+  quizSession={bank,index:0,correct:0,attempted:0,mode:'written',answered:false};
+  renderQuiz();
+}
+function renderQuiz() {
+  const root=$('quiz-content');
+  if(!quizSession) {
+    const gaps=knowledgeGaps(store.state).slice(0,8);
+    root.replaceChildren(el('p','sub','Practice without changing spaced-review schedules. Answers stay in memory only; no quiz responses are uploaded or saved.'),
+      button('Start practice quiz','btn primary',startQuiz),
+      el('h2','','Knowledge gaps'),
+      ...(gaps.length?gaps.map(g=>el('div','row',el('div','entry',el('strong','written',g.question),el('p','sub',g.source+' · '+g.reason)))):
+        [el('p','sub','No flashcards yet.')]));
+    return;
+  }
+  const session=quizSession;
+  if(session.index>=session.bank.length){
+    root.replaceChildren(el('h2','','Practice complete'),
+      el('p','',session.correct+' strong or correct answers out of '+session.attempted+'. This is a practice estimate, not an AI grade.'),
+      button('Start again','btn primary',startQuiz),button('View gaps','btn outline',()=>{quizSession=null;renderQuiz();}));
+    return;
+  }
+  const card=session.bank[session.index];
+  const options=choicesFor(session.bank,card.id);
+  const title=el('h2','written',card.question);
+  const status=el('p','sub','Question '+(session.index+1)+' of '+session.bank.length+' · '+card.source+(card.page?' · Page '+card.page:''));
+  const controls=el('div','manage');
+  const written=button('Written answer','btn outline',()=>{session.mode='written';renderQuiz();});
+  const multiple=button('Multiple choice','btn outline',()=>{session.mode='choice';renderQuiz();});
+  multiple.disabled=!options;
+  controls.append(written,multiple);
+  const response=el('div','document-panel');
+  const feedback=el('div','document-panel');
+  function finish(actual,isChoice=false){
+    if(session.answered)return;
+    session.answered=true;
+    const result=scoreAnswer(card.answer,actual);
+    const correct=isChoice?actual===card.answer:result.score>=.8;
+    session.attempted++;if(correct)session.correct++;
+    feedback.append(el('strong','',isChoice?(correct?'Correct':'Incorrect'):result.label+' ('+Math.round(result.score*100)+'% token recall)'),
+      el('p','written','Expected: '+card.answer),
+      el('details','notes',el('summary','','View source evidence'),el('p','written',card.excerpt||'No source text available.')),
+      el('p','sub',isChoice?'Options come from other cards; plausible alternatives are not guaranteed.':'Word overlap is a rough self-check, not semantic grading. Verify meaning against the source.'),
+      button('Next question','btn primary',()=>{session.index++;session.answered=false;renderQuiz();}));
+  }
+  if(session.mode==='choice'&&options){
+    for(const choice of options)response.append(button(choice,'btn outline',()=>{if(session.answered)return;finish(choice,true);}));
+  }else{
+    const textarea=el('textarea','');textarea.rows=4;textarea.maxLength=4000;textarea.placeholder='Recall the answer in your own words';
+    const submit=button('Check answer','btn primary',()=>finish(textarea.value));
+    response.append(textarea,submit);
+  }
+  root.replaceChildren(status,title,controls,response,feedback);
+}
+
 function renderHistory(m) {
   const { cards, history } = store.state;
   const groups = studySessions(store.state);
@@ -543,9 +603,10 @@ function render() {
   if (view !== 'library') $('sources').replaceChildren();
   if (view !== 'review') $('queue').replaceChildren();
   if (view !== 'history') $('sessions').replaceChildren();
+  if (view === 'quiz') renderQuiz();
   if (view === 'library') renderLibrary(m);
   else if (view === 'review') renderReview(now);
-  else renderHistory(m);
+  else if (view === 'history') renderHistory(m);
 }
 
 function refresh() {
