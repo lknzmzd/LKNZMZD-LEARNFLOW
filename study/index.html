@@ -17,6 +17,7 @@
     <nav aria-label="Study">
       <a href="#library">Library</a>
       <a href="#review">Review <span id="due-count">0</span></a>
+      <a href="#quiz">Practice quiz</a>
       <a href="#history">History</a>
     </nav>
     <div class="tools">
@@ -54,6 +55,10 @@
       <div class="heading"><h1 id="review-title" tabindex="-1">Review</h1><a class="subtle" href="#library">Back to library</a></div>
       <div id="queue"></div>
     </section>
+    <section id="quiz" hidden aria-labelledby="quiz-title">
+      <div class="heading"><h1 id="quiz-title" tabindex="-1">Practice quiz</h1><a class="subtle" href="#library">Back to library</a></div>
+      <div id="quiz-content"></div>
+    </section>
     <section id="history" hidden aria-labelledby="history-title">
       <div class="heading"><h1 id="history-title" tabindex="-1">Study history</h1><a class="subtle" href="#review">Open review</a></div>
       <p class="sub">Each rating counts as one review. A break of 30 minutes starts a new session.</p>
@@ -61,7 +66,7 @@
     </section>
     <div role="status" id="notice"></div>
   </main>
-  <footer class="wrap foot"><span>LearnFlow · v0.3.0</span><a href="/guide/#backups"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#lock"/></svg>Saved in this browser · Back up your work</a></footer>
+  <footer class="wrap foot"><span>LearnFlow · v0.4.0</span><a href="/guide/#backups"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#lock"/></svg>Saved in this browser · Back up your work</a></footer>
   <dialog id="modal" aria-labelledby="modal-heading">
     <div class="heading"><h2 id="modal-heading"></h2><button class="circle" id="close" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#close"/></svg></button></div>
     <div id="body"></div>
