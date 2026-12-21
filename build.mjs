@@ -7,7 +7,7 @@ export const files = [
   'index.html', 'style.css', '404.html', 'robots.txt', 'sitemap.xml', '_headers',
   'guide/index.html', 'guide/guide.css', 'study/index.html', 'study/workspace.css',
   'assets/mark.svg', 'assets/icons.svg', 'assets/space.svg', 'assets/steps.svg',
-  'src/app.mjs', 'src/core.mjs', 'src/ui.mjs', 'src/storage.mjs', 'src/demo.mjs', 'src/samples.mjs', 'src/documents.mjs'
+  'src/app.mjs', 'src/assessment.mjs', 'src/core.mjs', 'src/ui.mjs', 'src/storage.mjs', 'src/demo.mjs', 'src/samples.mjs', 'src/documents.mjs'
 ];
 
 const vendor = 'vendor/pdfjs/';
