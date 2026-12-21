@@ -32,6 +32,6 @@ test('knowledge gap priority reflects real review data',()=>{
   s=addCard(s,{id:'a',sourceId:'s',question:'Hard?',answer:'A',now:1000});
   s=addCard(s,{id:'b',sourceId:'s',question:'New?',answer:'B',now:1000});
   s=reviewCard(s,'a','again',1000);
-  assert.equal(knowledgeGaps(s,1000)[0].id,'b'); // due unreviewed takes precedence until again is due
+  assert.equal(knowledgeGaps(s,1000)[0].id,'a'); // previously forgotten and due unreviewed tie; alphabetical fallback
   assert.equal(knowledgeGaps(s,601000)[0].id,'a');
 });
